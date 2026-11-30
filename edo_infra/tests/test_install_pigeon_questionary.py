@@ -95,12 +95,12 @@ def test_run_install_executes_import_then_verify(capsys):
     import_script, inspect_script = conn.calls
     # the import payload is the delegated orm_ops script (dependency order)
     assert "call_command('import'" in import_script
-    assert "pigeon_attributes.xml" in import_script
-    assert "pigeon_catalog.xml" in import_script
+    assert "attributes.xml" in import_script
+    assert "catalog.xml" in import_script
     # the verify payload is the delegated inspect script
     assert "rdmo.questions.models" in inspect_script
     out = capsys.readouterr().out
-    assert "Importing Pigeon: OEP Catalog" in out
+    assert "Importing OEP Catalog" in out
     assert "INSTALLED" in out
 
 
@@ -109,10 +109,10 @@ def test_run_install_payload_order_is_hard_dependency():
     conn = FakeRdmoConnection(stdout=_inspect_stdout(installed=True))
     run_install(conn, get_variant("dublin-core"), dry_run=False)
     import_script = conn.calls[0]
-    assert import_script.index("pigeon_attributes.xml") \
-        < import_script.index("pigeon_options.xml") \
-        < import_script.index("pigeon_sections.xml") \
-        < import_script.index("pigeon_catalog.xml")
+    assert import_script.index("attributes.xml") \
+        < import_script.index("options.xml") \
+        < import_script.index("sections.xml") \
+        < import_script.index("catalog.xml")
 
 
 # -- run_verify ---------------------------------------------------------------
