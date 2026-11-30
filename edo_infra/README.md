@@ -16,8 +16,8 @@ environment is used (no `--project` needed, no per-directory `.venv`):
 # from anywhere inside the edo repo
 uv run edo-infra --help
 
-# standalone fallback (creates infrastructure/scripts/.venv, avoids the root env)
-uv run --project infrastructure/scripts edo-infra --help
+# standalone fallback (creates infrastructure/edo_infra/.venv, avoids the root env)
+uv run --project infrastructure/edo_infra edo-infra --help
 ```
 
 ## Commands
@@ -42,5 +42,14 @@ edo-infra reset-projects --list                # show projects
 edo-infra add-dataset --help                   # add a dataset to a fixture XML
 ```
 
-All commands default to `infrastructure/Servers/rdmo-app` (`--rdmo-app`) and
+All commands default to `infrastructure/Servers/rdmo-app` (`--rdmo_app`) and
 `infrastructure/fixtures/rdmo` (`--xml`/`--xml-out`); everything is overridable.
+
+## Layout & roadmap
+
+`edo-infra` is a **src-layout package** (`edo_infra/src/edo_infra/`, tests in
+`edo_infra/tests/`), a uv-workspace member of the edo root `pyproject.toml`.
+It is the growing home for **local instance administration tooling** — beyond
+the click CLI it will get its own **Textual terminal UI** for interactive
+administration (questionaries, projects, plugins), mirroring the pattern of
+`components/socket-rdmo/rdmo-questionary-tui`.
