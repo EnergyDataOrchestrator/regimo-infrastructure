@@ -19,3 +19,5 @@ DEFAULT_RDMO_APP = INFRA_DIR / "Servers" / "rdmo-app"
 DEFAULT_XML_DIR = INFRA_DIR / "fixtures" / "rdmo"
 #: default maDMP exporter package directory
 DEFAULT_EXPORTER = EDO_ROOT / "components" / "socket-rdmo" / "madmp-exporter"
+#: default checkout destination for the rdmo-catalog (standard questionary)
+DEFAULT_CATALOG_DEST = INFRA_DIR / ".cache" / "rdmo-catalog"
