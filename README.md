@@ -20,7 +20,7 @@ While other repositories house the system logic (referencing **KITopen-ID: 10001
 * `docker/`: Standardised Dockerfiles and `docker-compose.yml` blueprints for local development and laboratory deployment.
 * `k8s/`: (Optional) Kubernetes Helm charts or manifests for scaling the orchestrator in cloud environments.
 * `config/`: Centralised configuration files for Kafka brokers and the Regimo message schema registry.
-* `scripts/`: The `edo-infra` maintenance CLI (Python package, src layout) for the local RDMO instance — installing RDMO plugins, creating projects from DOIs, extending fixture XMLs and resetting the projects database (see below).
+* `edo_infra/`: The `edo-infra` maintenance CLI (Python package, src layout) for the local RDMO instance — installing RDMO plugins and questionaries, creating projects from DOIs, extending fixture XMLs and resetting the projects database; growing into the home of the EDO instance-administration tooling with its own Textual TUI (see below).
 * `fixtures/`: Importable reference artifacts, e.g. RDMO project XML exports (see below).
 
 ## Graph database (`fuseki-proto`)
@@ -66,7 +66,7 @@ registers the plugin, wires the `GET /api/v1/madmp/projects/{pk}/` API route
 and verifies the result; see that package's README for troubleshooting):
 
 ```bash
-uv run --project scripts edo-infra install-exporter   # add --create-token admin for machine access
+uv run edo-infra install-exporter   # add --create-token admin for machine access
 ```
 
 Note: `uv pip install` needs the exporter's `pyyaml` dep present in the env;
@@ -75,15 +75,25 @@ fails.
 
 ### RDMO projects from DOIs (`edo-infra create-project-from-doi`)
 Fetches DataCite metadata for a DOI, maps it onto the RDMO standard questionary
-("RDMO" catalog; import the [rdmo-catalog](https://github.com/rdmorganiser/rdmo-catalog)
-first: `domain/attributes.xml`, `conditions/conditions.xml`, `options/optionsets.xml`,
-`conditions` again, `questions/questions-rdmo.xml`), creates the project in the dev
+("RDMO" catalog), creates the project in the dev
 instance (owner membership for `admin`) and exports it via RDMO's own XML exporter:
 
 ```bash
-uv run --project scripts edo-infra create-project-from-doi             # default DOI: 10.5445/IR/1000162908
-uv run --project scripts edo-infra create-project-from-doi --dry-run   # show the value plan only
+uv run edo-infra create-project-from-doi             # default DOI: 10.5445/IR/1000162908
+uv run edo-infra create-project-from-doi --dry-run   # show the value plan only
 ```
+
+The standard questionary is installed with
+
+```bash
+uv run edo-infra install-questionary
+```
+
+which clones the [rdmo-catalog](https://github.com/rdmorganiser/rdmo-catalog) into
+`infrastructure/.cache/rdmo-catalog` and imports, from its `rdmorganiser/` folder,
+`domain/attributes.xml`, `conditions/conditions.xml`, `options/optionsets.xml`,
+`conditions` again and `questions/questions-rdmo.xml` via `manage.py import`
+(idempotent — run it again after wiping the database).
 
 The export lands in `fixtures/rdmo/` (e.g. `doi-10.5445-ir-1000162908.project.xml`,
 DOI 10.5445/IR/1000162908 — "Semantico – Toolchain for literature classification",
@@ -96,27 +106,46 @@ contact (first creator) and personal-data questions and are marked in the
 command's docstring.
 
 Fixture XMLs can be extended programmatically with `edo-infra add-dataset`
-(e.g. the papers collection of the Semantico project); see `scripts/README.md`.
+(e.g. the papers collection of the Semantico project); see `edo_infra/README.md`.
 
 ### Reset the projects database (`edo-infra reset-projects`)
 
 ```bash
-uv run --project scripts edo-infra reset-projects --list     # just show
-uv run --project scripts edo-infra reset-projects --keep 5   # keep project 5
-uv run --project scripts edo-infra reset-projects --yes      # confirm, wipe
+uv run edo-infra reset-projects --list     # just show
+uv run edo-infra reset-projects --keep 5   # keep project 5
+uv run edo-infra reset-projects --yes      # confirm, wipe
 ```
 
 ### Rebuild from scratch (e.g. after a fresh clone)
 
+Re-creates the dev instance (Python env, `rdmo` package, database schema,
+default superuser). Idempotent — safe to re-run; existing env, settings and
+users are kept.
+
 ```bash
+# from the edo root
+uv run edo-infra setup-instance
+
+# then start the dev server
 cd Servers/rdmo-app
-uv venv --python 3.12 env
-uv pip install --python env/bin/python rdmo
-cp config/settings/sample.local.py config/settings/local.py   # then edit to taste
-env/bin/python manage.py migrate
-env/bin/python manage.py createsuperuser
-env/bin/python manage.py runserver
+env/bin/python manage.py runserver        # → http://127.0.0.1:8000/
 ```
+
+Sign in at the UI as `admin` / `admin` (local dev only).
+
+The command:
+
+* creates `Servers/rdmo-app/env` (uv-managed virtualenv, Python 3.12) if missing,
+* installs the latest PyPI `rdmo` into it (skipped when already importable),
+* copies `config/settings/sample.local.py` → `config/settings/local.py`
+  **only when `local.py` does not exist yet** — an existing `local.py`
+  (e.g. with `DEBUG = True` and a `SECRET_KEY`) is never overwritten,
+* runs `manage.py migrate`,
+* creates the superuser `admin` / `admin` if that username is missing
+  (never resets an existing account).
+
+Options: `--dry-run` previews the plan, `--python` selects another Python
+version, `--rdmo-app` points at a non-default instance directory.
 
 ## Usage
 This repository is the primary starting point for any deployment of the **EDO**. By cloning this repository and executing the provided orchestration scripts, researchers can instantly establish a fully functional environment where new sockets can be tested and integrated into the live data stream.

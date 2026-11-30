@@ -3,7 +3,7 @@
 The RDMO instance env (``Servers/rdmo-app/env``) has Django + rdmo installed
 but not this package; ORM-touching commands therefore re-execute this
 package's CLI with the instance python (``python -m edo_infra``, cwd = the
-instance dir, ``PYTHONPATH`` pointed at ``infrastructure/scripts/src``,
+instance dir, ``PYTHONPATH`` pointed at ``infrastructure/edo_infra/src``,
 ``EDO_INFRA_INSTANCE_CHILD=1``). The re-executed process calls
 :func:`instance_child` to put the instance checkout on ``sys.path`` and run
 ``django.setup()`` before the command body executes.
