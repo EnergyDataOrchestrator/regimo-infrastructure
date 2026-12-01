@@ -235,7 +235,6 @@ def child_main(rdmo_app: Path, doi: str, doi_json: str | None,
     from django.db import transaction
 
     from rdmo.domain.models import Attribute
-    from rdmo.options.models import Option
     from rdmo.projects.exports import RDMOXMLExport
     from rdmo.projects.models import Membership, Project, Value
     from rdmo.questions.models import Catalog, Question
