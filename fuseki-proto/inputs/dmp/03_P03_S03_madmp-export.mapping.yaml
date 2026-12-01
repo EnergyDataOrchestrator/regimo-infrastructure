@@ -138,12 +138,15 @@ dmp:
   modified:
     project_field: updated
 
-  # dmp/contact — a single person spec, no role
+  # dmp/contact — a single person spec, no role.
   # Standard RDMO catalog: project/data_management carries /name and /mbox
   # (documented as equivalent to rda:dmp/contact/name and rda:dmp/contact/mbox).
-  # maDMP example catalog: project/dmp/contact
+  # maDMP example catalog: project/dmp/contact.
+  # With a list, the first candidate answering <base>/<name_suffix> wins —
+  # projects created from a DOI (edo-infra create-project-from-doi) answer
+  # project/coordination/name instead of the data_management questions.
   contact:
-    base_attribute: project/data_management
+    base_attribute: [project/data_management, project/coordination]
 
   # dmp/contributor — person specs, optionally per element of a set
   contributor:
@@ -217,6 +220,27 @@ dmp:
       seed: "rdmo:project:{project.pk}"
     type:
       fixed: urn
+
+  # dmp/funding — the standard catalog answers the funder at
+  # project/funder/{id,name} (no grant / funding-status questions, gap register).
+  # There is one funding entry (the catalog has a single funder, not a set).
+  # funder_id type: the catalog stores the funder id as free text; EDO answers
+  # carry URLs (e.g. https://helmholtz-metadaten.de/about-hmc), so 'url' is the
+  # sensible default — a catalog option question can override via
+  # funder_id_type_options.
+  funding:
+    funder:
+      name:
+        attribute: project/funder/name
+      funder_id:
+        identifier:
+          attribute: project/funder/id
+        type:
+          options: funder_id_type_options
+          default: url
+    grant_id: []
+    funding_status:
+      fixed: granted
 
   # dmp/language
   language:
