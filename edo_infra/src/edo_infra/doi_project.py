@@ -321,7 +321,7 @@ def child_main(rdmo_app: Path, doi: str, doi_json: str | None,
         print(f"ERROR: user '{owner_name}' not found", file=sys.stderr)
         return 1
 
-    with transaction.atomic():
+    with transaction.atomic():  # type: ignore[attr-defined]  # django's untyped context-manager overloads
         project = Project.objects.create(
             title=meta["title"], description=meta["abstract"], catalog=catalog,
         )

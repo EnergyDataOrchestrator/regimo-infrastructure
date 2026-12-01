@@ -19,7 +19,6 @@ import django  # noqa: E402
 
 django.setup()
 
-from django.contrib.auth.models import User  # noqa: E402
 from django.contrib.sites.models import Site  # noqa: E402
 from django.test import RequestFactory  # noqa: E402
 
@@ -48,13 +47,13 @@ print('owner:', owner.username)
 
 rf = RequestFactory()
 request = rf.get('/projects/import/')
-request.user = owner
+request.user = owner  # type: ignore[attr-defined]  # RequestFactory requests don't carry a user until assigned
 
 plugin = RDMOXMLImport(key='xml', label='RDMO XML', class_name='rdmo.projects.imports.RDMOXMLImport')
-plugin.request = request
+plugin.request = request  # type: ignore[attr-defined]
 plugin.current_project = None
-plugin.file_name = XML
-plugin.source_title = 'headless import'
+plugin.file_name = XML  # type: ignore[assignment]  # import mixin attributes are set by the view layer
+plugin.source_title = 'headless import'  # type: ignore[assignment]
 
 if not plugin.check():
     print('ERROR: check() failed for', XML)
@@ -95,4 +94,4 @@ checked = [
 save_import_values(plugin.project, plugin.values, checked)
 save_import_snapshot_values(plugin.project, plugin.snapshots, checked)
 
-print('created project id:', plugin.project.id, '|', plugin.project.title)
+print('created project id:', plugin.project.pk, '|', plugin.project.title)
