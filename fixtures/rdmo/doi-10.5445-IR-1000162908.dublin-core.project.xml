@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:dc="http://purl.org/dc/elements/1.1/" created="2026-12-01T17:52:56.159841+01:00" required="2.1.0" version="2.5.2">
+	<title>Semantico – Toolchain for literature classification</title>
+	<description>Toolchain to find and analyse relevant literature</description>
+	<catalog dc:uri="https://kit.edu/terms/questions/catalog/pigeon_dc"/>
+	<values>
+		<value>
+			<attribute dc:uri="https://kit.edu/terms/domain/project/dataset/distribution/access_url"/>
+			<set_prefix>0</set_prefix>
+			<set_index>0</set_index>
+			<set_collection>True</set_collection>
+			<collection_index>0</collection_index>
+			<text>https://publikationen.bibliothek.kit.edu/1000162908</text>
+			<option/>
+			<file/>
+			<value_type>url</value_type>
+			<unit/>
+			<external_id/>
+			<created>2026-12-01T17:52:56.155490+01:00</created>
+			<updated>2026-12-01T17:52:56.155491+01:00</updated>
+		</value>
+		<value>
+			<attribute dc:uri="https://kit.edu/terms/domain/project/dataset/distribution/title"/>
+			<set_prefix>0</set_prefix>
+			<set_index>0</set_index>
+			<set_collection>True</set_collection>
+			<collection_index>0</collection_index>
+			<text>Toolchain to find and analyse relevant literature (Text, published via Zenodo, 2023).</text>
+			<option/>
+			<file/>
+			<value_type>text</value_type>
+			<unit/>
+			<external_id/>
+			<created>2026-12-01T17:52:56.155696+01:00</created>
+			<updated>2026-12-01T17:52:56.155697+01:00</updated>
+		</value>
+	</values>
+	<created>2026-12-01T17:52:56.154869+01:00</created>
+	<updated>2026-12-01T17:52:56.154998+01:00</updated>
+</project>
