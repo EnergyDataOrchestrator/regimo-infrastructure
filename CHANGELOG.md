@@ -3,6 +3,20 @@
 All notable changes to the EDO infrastructure repository are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## [0.3.0] - 2026-12-02
+
+R1 Foundation (REL-003): the edo-infra CLI becomes a package and gains the questionary install.
+
+### Added
+- `edo_infra` src-layout package (`infrastructure/edo_infra`, Textual TUI groundwork for [[FEAT-011]]); `edo-infra` console entry point.
+- `edo-infra install-pigeon-questionary` command delegating to `rdmo-questionary-tui` (add/remove variants OEP, KIT/RADAR, Dublin-Core, Zenodo on the running RDMO instance).
+- `create-project-from-doi` / DOI drop-in support in the instance env; DOI drop-in project export fixtures (oep / kit / dublin-core / zenodo) for testing.
+- `create-project-from-datapackage` command and relative-path option resolution fixes (UPL-004 groundwork).
+
+### Changed
+- `infrastructure/scripts` renamed to `infrastructure/edo_infra` (src layout) in preparation for further edo-infra functionality.
+- The local RDMO instance dir (`Servers/rdmo-app`) is no longer tracked as a submodule; it is git-ignored with the pigeon-catalog export kept as its own fixture.
+
 ## [0.2.0] - 2026-11-23
 
 ### Fixed
