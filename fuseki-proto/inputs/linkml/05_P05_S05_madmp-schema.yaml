@@ -201,6 +201,18 @@ classes:
         range: SecurityAndPrivacy
         multivalued: true
         inlined_as_list: true
+      metadata:
+        description: maDMP `dmp/dataset/metadata` — metadata standards used for the dataset (maDMP 1.2 field; extended backward-compatibly for the CF1-009-T03 slice, like Cost gained description/currency_code in CF2-012-T03-S01).
+        range: Metadata
+        multivalued: true
+        inlined_as_list: true
+
+  Metadata:
+    description: maDMP `dmp/dataset/metadata` entry — one per answered metadata standard.
+    attributes:
+      standard:
+        description: Name/identifier of the metadata standard (maDMP 1.2 models this as metadata_standard_id.identifier; the EDO answers are free-text standard names, so the subset keeps a single string slot — revisit when PID-backed standard identifiers become available).
+        range: string
 
   Distribution:
     description: maDMP `dmp/dataset/distribution` — the exporter renders two per dataset (during project / after project).
