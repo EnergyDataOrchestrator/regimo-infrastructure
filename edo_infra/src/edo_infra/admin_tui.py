@@ -98,8 +98,19 @@ def detail_text(entry: Any) -> str:
 
 
 def run_tui(roots: list[Path]) -> int:
-    """Build and run the admin TUI over ``roots``."""
-    from .admin_tui_app import EdoAdminApp  # textual import lives here
+    """Build and run the admin TUI over ``roots`` (loud if extras are missing)."""
+    try:
+        from .admin_tui_app import EdoAdminApp  # textual import lives here
+    except ImportError as exc:  # pragma: no cover - depends on outer env
+        click.echo(
+            "ERROR: the 'textual' package is not importable in this "
+            f"environment ({exc}).\n"
+            "       It is an optional dependency of edo-infra: install the "
+            "'tui' extra, e.g.:\n"
+            "         uv pip install -e 'infrastructure/edo_infra[tui]'",
+            err=True,
+        )
+        raise SystemExit(2) from exc
 
     result = load_registry(roots)
     app = EdoAdminApp(result, roots)

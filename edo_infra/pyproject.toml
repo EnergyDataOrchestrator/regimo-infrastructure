@@ -10,6 +10,13 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "click>=8.1",
+]
+
+[project.optional-dependencies]
+# the Textual admin TUI ([[FEAT-011]]) — lazy-imported so edo-infra stays
+# click-only installable for scripts/CI; the tui command fails loudly
+# with an actionable message when the extra is missing
+tui = [
     "textual>=0.58",
 ]
 license = { text = "MIT" }
@@ -22,6 +29,13 @@ package-dir = { "" = "src" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["edo_infra/tests"]
+addopts = "-ra"
+markers = [
+    "live: tests that run against a real RDMO instance (none yet in this package; the offline suite is the default gate, CF2-010-T04-S02)",
+]
 
 [tool.uv]
 package = true

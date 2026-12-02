@@ -8,12 +8,10 @@ canonical roots of the edo checkout; the Textual app runs under the pilot
 
 from __future__ import annotations
 
-import textwrap
-from pathlib import Path
+import subprocess
 
-import pytest
 from click.testing import CliRunner
-from textual.widgets import DataTable
+from textual.widgets import Checkbox, DataTable
 
 from edo_infra.admin_tui import (
     CANONICAL_ROOTS,
@@ -26,34 +24,58 @@ from edo_infra.cli import cli
 
 from rdmo_questionary_tui.transform_registry import discover
 
-VALID_SPEC = textwrap.dedent("""
-    id: https://example.org/trafos/test
-    title: Test transformation
-    source_schema: answers-source-schema.yaml
-    target_schema: madmp-schema.yaml
-    class_derivations:
-      Cost:
-        populated_from: AnswerRow
-        slot_derivations:
-          title:
-            expr: "{attribute}"
-""")
-
-
-@pytest.fixture()
-def tmp_roots(tmp_path: Path) -> list[Path]:
-    root = tmp_path / "trafos"
-    folder = root / "answers__to__test"
-    folder.mkdir(parents=True)
-    (folder / "map.linkml-map.yaml").write_text(VALID_SPEC, encoding="utf-8")
-    broken = root / "broken__to__nothing"
-    broken.mkdir()
-    (broken / "map.linkml-map.yaml").write_text(
-        "title: no id here\n", encoding="utf-8")
-    return [root]
+# tmp_roots / VALID_SPEC live in tests/conftest.py (shared with the
+# CF2-010-T02 questionary-view tests)
 
 
 # -- pure logic ----------------------------------------------------------------
+
+# -- command palette (CF2-010-T01-S02) ------------------------------------------
+
+def test_catalog_lists_all_cli_commands_except_tui():
+    from edo_infra.cli import cli as click_cli
+    from edo_infra.commands import build_catalog
+
+    catalog = build_catalog(click_cli)
+    names = [info.name for info in catalog]
+    assert names == sorted(names)
+    assert "tui" not in names
+    for expected in ("add-dataset", "create-project-from-doi",
+                     "install-exporter", "install-pigeon-questionary",
+                     "install-questionary", "reset-projects",
+                     "setup-instance"):
+        assert expected in names, expected
+
+
+def test_catalog_marks_destructive_and_carries_option_defaults():
+    from edo_infra.cli import cli as click_cli
+    from edo_infra.commands import build_catalog
+
+    catalog = {info.name: info for info in build_catalog(click_cli)}
+    assert catalog["reset-projects"].destructive
+    assert catalog["setup-instance"].destructive
+    assert not catalog["add-dataset"].destructive
+
+    flags = {opt.flag: opt for opt in catalog["install-exporter"].options}
+    assert "--rdmo-app" in flags
+    assert not flags["--rdmo-app"].is_flag
+    assert flags["--rdmo-app"].default.endswith("Servers/rdmo-app")
+    assert flags["--dry-run"].is_flag
+    assert flags["--dry-run"].default == ""
+
+
+def test_build_argv_values_flags_and_empties():
+    from edo_infra.commands import CommandInfo, OptionInfo, build_argv
+
+    info = CommandInfo("demo", "", (
+        OptionInfo("--rdmo-app", "/some/app", False),
+        OptionInfo("--dry-run", "", True),
+        OptionInfo("--variant", "oep", False),
+    ))
+    argv = build_argv(info, {"--rdmo-app": "/tmp/app", "--dry-run": "true",
+                             "--variant": "  "})
+    assert argv == ["demo", "--rdmo-app", "/tmp/app", "--dry-run"]
+
 
 def test_registry_rows_specs_then_errors_sorted(tmp_roots):
     result = discover(tmp_roots)
@@ -130,6 +152,18 @@ def test_cli_tui_loud_when_registry_package_missing(monkeypatch):
     assert "rdmo_questionary_tui" in result.output
 
 
+def test_cli_tui_loud_when_textual_missing(monkeypatch):
+    """No 'tui' extra installed -> clean, actionable exit (click-only core)."""
+    import sys
+
+    monkeypatch.setitem(sys.modules, "edo_infra.admin_tui_app", None)
+    runner = CliRunner()
+    result = runner.invoke(cli, ["tui"], catch_exceptions=True)
+    assert result.exit_code == 2
+    assert "tui' extra" in result.output or "tui` extra" in result.output
+    assert "textual" in result.output
+
+
 # -- Textual pilot smoke ---------------------------------------------------------
 
 
@@ -150,5 +184,208 @@ def test_tui_pilot_lists_registry_and_refreshes(tmp_roots):
             await pilot.pause()
             assert table.row_count == 2
             await pilot.press("q")
+
+    asyncio.run(scenario())
+
+
+def test_tui_pilot_palette_runs_dry_run_command(tmp_roots):
+    """End-to-end: palette -> option form -> run (dry-run, no side effects)."""
+    import asyncio
+
+    from edo_infra.admin_tui_app import CommandsScreen, EdoAdminApp, OptionsScreen
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover(tmp_roots), tmp_roots)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("c")  # open the command palette
+            await pilot.pause()
+            assert isinstance(app.screen, CommandsScreen)
+
+            # select install-pigeon-questionary (sorted catalog row 5) and
+            # check --dry-run so the run is side-effect free
+            commands = app.screen.query_one("#commands", DataTable)
+            assert commands.row_count >= 7
+            row = app.screen._row_keys.index("install-pigeon-questionary")
+            commands.move_cursor(row=row)
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, OptionsScreen)
+
+            # check --dry-run so the run is side-effect free
+            box = app.screen.query_one("#flag__dry_run", Checkbox)
+            box.value = True
+            await pilot.pause()
+            app.screen.action_run()
+            # the worker runs a real subprocess (-m edo_infra add-dataset ...)
+            for _ in range(100):
+                await pilot.pause(0.1)
+                if app.screen.__class__.__name__ == "OutputScreen":
+                    break
+            await pilot.pause()
+            output = app.screen.query_one("#output")
+            text = str(output.render())
+            assert "exit code: 0" in text, text
+            assert "install-pigeon-questionary" in text, text
+            assert "import payload" in text, text
+
+    asyncio.run(scenario())
+
+
+def test_tui_pilot_destructive_gate_cancel(tmp_roots):
+    """reset-projects only fires after the confirm screen says yes (CF2-010-T03-S02)."""
+    import asyncio
+
+    from edo_infra.admin_tui_app import (
+        CommandsScreen, ConfirmScreen, EdoAdminApp, OptionsScreen)
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover(tmp_roots), tmp_roots)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("c")
+            await pilot.pause()
+            palette = app.screen
+            assert isinstance(palette, CommandsScreen)
+            commands = palette.query_one("#commands", DataTable)
+            commands.move_cursor(
+                row=palette._row_keys.index("reset-projects"))
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, OptionsScreen)
+
+            app.screen.action_run()  # destructive -> gate, no subprocess
+            await pilot.pause()
+            assert isinstance(app.screen, ConfirmScreen)
+
+            await pilot.press("n")  # cancel
+            await pilot.pause()
+            assert isinstance(app.screen, OptionsScreen)
+            # nothing ran: no command-run worker was ever started
+            assert not [w for w in app.workers if w.group == "command-run"]
+
+    asyncio.run(scenario())
+
+
+def test_tui_pilot_output_streams_and_surfaces_exit(tmp_roots):
+    """T04-S01: the palette run streams live and the chip ends OK (exit 0)."""
+    import asyncio
+
+    from edo_infra.admin_tui_app import (
+        CommandsScreen, EdoAdminApp, OptionsScreen)
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover(tmp_roots), tmp_roots)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("c")
+            await pilot.pause()
+            palette = app.screen
+            assert isinstance(palette, CommandsScreen)
+            commands = palette.query_one("#commands", DataTable)
+            commands.move_cursor(
+                row=palette._row_keys.index("install-pigeon-questionary"))
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, OptionsScreen)
+
+            box = app.screen.query_one("#flag__dry_run", Checkbox)
+            box.value = True
+            await pilot.pause()
+            app.screen.action_run()
+            # the pane is up before the child finished (streaming, not
+            # run-then-show) and the chip starts RUNNING
+            for _ in range(100):
+                await pilot.pause(0.02)
+                if app.screen.__class__.__name__ == "OutputScreen":
+                    break
+            await pilot.pause()
+            output = app.screen.query_one("#output")
+            text = str(output.render())
+            # after the run: exit surfaced, chip OK, output present
+            for _ in range(100):
+                await pilot.pause(0.1)
+                text = str(output.render())
+                if "exit code: 0" in text:
+                    break
+            assert "exit code: 0" in text, text
+            assert "OK" in text
+            assert "install-pigeon-questionary" in text
+
+    asyncio.run(scenario())
+
+
+def test_tui_pilot_output_cancel_terminates_running_child():
+    """T04-S01: x terminates a still-running child (cancellable UI)."""
+    import asyncio
+    import sys
+    import time as _time
+
+    from edo_infra.admin_tui_app import EdoAdminApp, OutputScreen
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover([]), [])
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            argv = [sys.executable, "-c", "import time; time.sleep(30)"]
+            screen = OutputScreen.streaming(argv)
+            app.push_screen(screen)
+            await pilot.pause()
+            proc = subprocess.Popen(argv, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
+            screen._attach_proc(proc)
+            await pilot.pause()
+            assert "RUNNING" in str(screen.query_one("#output").render())
+
+            await pilot.press("x")
+            for _ in range(50):
+                if proc.poll() is not None:
+                    break
+                _time.sleep(0.05)
+                await pilot.pause()
+            assert proc.poll() is not None  # the child is gone
+            assert "CANCELLED" in str(screen.query_one("#output").render())
+
+    asyncio.run(scenario())
+
+
+def test_tui_pilot_destructive_gate_confirm_runs_dry_run(tmp_roots):
+    """setup-instance --dry-run executes only after pressing y on the gate."""
+    import asyncio
+
+    from edo_infra.admin_tui_app import (
+        CommandsScreen, ConfirmScreen, EdoAdminApp, OptionsScreen)
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover(tmp_roots), tmp_roots)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("c")
+            await pilot.pause()
+            palette = app.screen
+            assert isinstance(palette, CommandsScreen)
+            commands = palette.query_one("#commands", DataTable)
+            commands.move_cursor(
+                row=palette._row_keys.index("setup-instance"))
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, OptionsScreen)
+
+            box = app.screen.query_one("#flag__dry_run", Checkbox)
+            box.value = True  # dry-run: the confirmed run stays side-effect free
+            await pilot.pause()
+            app.screen.action_run()
+            await pilot.pause()
+            assert isinstance(app.screen, ConfirmScreen)
+
+            await pilot.press("y")
+            for _ in range(100):
+                await pilot.pause(0.1)
+                if app.screen.__class__.__name__ == "OutputScreen":
+                    break
+            await pilot.pause()
+            text = str(app.screen.query_one("#output").render())
+            assert "exit code: 0" in text, text
+            assert "setup-instance" in text, text
 
     asyncio.run(scenario())
