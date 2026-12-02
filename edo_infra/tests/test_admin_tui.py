@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
-from textual.widgets import DataTable
+from textual.widgets import Checkbox, DataTable
 
 from edo_infra.admin_tui import (
     CANONICAL_ROOTS,
@@ -54,6 +54,53 @@ def tmp_roots(tmp_path: Path) -> list[Path]:
 
 
 # -- pure logic ----------------------------------------------------------------
+
+# -- command palette (CF2-010-T01-S02) ------------------------------------------
+
+def test_catalog_lists_all_cli_commands_except_tui():
+    from edo_infra.cli import cli as click_cli
+    from edo_infra.commands import build_catalog
+
+    catalog = build_catalog(click_cli)
+    names = [info.name for info in catalog]
+    assert names == sorted(names)
+    assert "tui" not in names
+    for expected in ("add-dataset", "create-project-from-doi",
+                     "install-exporter", "install-pigeon-questionary",
+                     "install-questionary", "reset-projects",
+                     "setup-instance"):
+        assert expected in names, expected
+
+
+def test_catalog_marks_destructive_and_carries_option_defaults():
+    from edo_infra.cli import cli as click_cli
+    from edo_infra.commands import build_catalog
+
+    catalog = {info.name: info for info in build_catalog(click_cli)}
+    assert catalog["reset-projects"].destructive
+    assert catalog["setup-instance"].destructive
+    assert not catalog["add-dataset"].destructive
+
+    flags = {opt.flag: opt for opt in catalog["install-exporter"].options}
+    assert "--rdmo-app" in flags
+    assert not flags["--rdmo-app"].is_flag
+    assert flags["--rdmo-app"].default.endswith("Servers/rdmo-app")
+    assert flags["--dry-run"].is_flag
+    assert flags["--dry-run"].default == ""
+
+
+def test_build_argv_values_flags_and_empties():
+    from edo_infra.commands import CommandInfo, OptionInfo, build_argv
+
+    info = CommandInfo("demo", "", (
+        OptionInfo("--rdmo-app", "/some/app", False),
+        OptionInfo("--dry-run", "", True),
+        OptionInfo("--variant", "oep", False),
+    ))
+    argv = build_argv(info, {"--rdmo-app": "/tmp/app", "--dry-run": "true",
+                             "--variant": "  "})
+    assert argv == ["demo", "--rdmo-app", "/tmp/app", "--dry-run"]
+
 
 def test_registry_rows_specs_then_errors_sorted(tmp_roots):
     result = discover(tmp_roots)
@@ -162,5 +209,49 @@ def test_tui_pilot_lists_registry_and_refreshes(tmp_roots):
             await pilot.pause()
             assert table.row_count == 2
             await pilot.press("q")
+
+    asyncio.run(scenario())
+
+
+def test_tui_pilot_palette_runs_dry_run_command(tmp_roots):
+    """End-to-end: palette -> option form -> run (dry-run, no side effects)."""
+    import asyncio
+
+    from edo_infra.admin_tui_app import CommandsScreen, EdoAdminApp, OptionsScreen
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover(tmp_roots), tmp_roots)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("c")  # open the command palette
+            await pilot.pause()
+            assert isinstance(app.screen, CommandsScreen)
+
+            # select install-pigeon-questionary (sorted catalog row 5) and
+            # check --dry-run so the run is side-effect free
+            commands = app.screen.query_one("#commands", DataTable)
+            assert commands.row_count >= 7
+            row = app.screen._row_keys.index("install-pigeon-questionary")
+            commands.move_cursor(row=row)
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, OptionsScreen)
+
+            # check --dry-run so the run is side-effect free
+            box = app.screen.query_one("#flag__dry_run", Checkbox)
+            box.value = True
+            await pilot.pause()
+            app.screen.action_run()
+            # the worker runs a real subprocess (-m edo_infra add-dataset ...)
+            for _ in range(100):
+                await pilot.pause(0.1)
+                if app.screen.__class__.__name__ == "OutputScreen":
+                    break
+            await pilot.pause()
+            output = app.screen.query_one("#output")
+            text = str(output.render())
+            assert "exit code: 0" in text, text
+            assert "install-pigeon-questionary" in text, text
+            assert "import payload" in text, text
 
     asyncio.run(scenario())

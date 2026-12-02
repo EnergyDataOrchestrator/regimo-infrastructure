@@ -7,23 +7,28 @@ loaded only inside :func:`edo_infra.admin_tui.run_tui`.
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.widgets import DataTable, Footer, Header, Static
+from textual.screen import Screen
+from textual.widgets import Button, Checkbox, DataTable, Footer, Header, Input, Static
 
 from .admin_tui import COLUMNS, detail_text, registry_rows
+from .commands import CommandInfo, build_argv, build_catalog
 
 
 class EdoAdminApp(App[None]):
-    """EDO admin — the transformation registry browser."""
+    """EDO admin — the transformation registry browser + command palette."""
 
     TITLE = "EDO Admin — Transformation Registry"
 
     BINDINGS = [
         Binding("r", "refresh_registry", "Re-scan"),
+        Binding("c", "commands", "Commands"),
         Binding("q", "quit", "Quit"),
     ]
 
@@ -99,3 +104,136 @@ class EdoAdminApp(App[None]):
             self._entries[error.path.name] = error
         self._fill_table()
         self._update_detail()
+
+    def action_commands(self) -> None:
+        self.push_screen(CommandsScreen())
+
+
+class CommandsScreen(Screen[None]):
+    """The edo-infra command palette (CF2-010-T01-S02)."""
+
+    BINDINGS = [Binding("escape", "app.pop_screen", "Back")]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._catalog: list[CommandInfo] = build_catalog(
+            __import__("edo_infra.cli", fromlist=["cli"]).cli)
+        self._row_keys: list[str] = []
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield DataTable(id="commands")
+        yield Static("", id="command-help", markup=True)
+        yield Footer()
+
+    def on_mount(self) -> None:
+        table = self.query_one("#commands", DataTable)
+        table.cursor_type = "row"
+        table.add_column("command", key="command")
+        table.add_column("what it does", key="help")
+        self._fill_table()
+
+    def _fill_table(self) -> None:
+        table = self.query_one("#commands", DataTable)
+        table.clear()
+        self._row_keys = []
+        for info in self._catalog:
+            name = info.name + (" !" if info.destructive else "")
+            self._row_keys.append(info.name)
+            table.add_row(name, info.help.split("\n")[0], key=info.name)
+
+    def _selected(self) -> CommandInfo | None:
+        row = self.query_one("#commands", DataTable).cursor_row
+        if not 0 <= row < len(self._row_keys):
+            return None
+        name = self._row_keys[row]
+        return next((i for i in self._catalog if i.name == name), None)
+
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
+        info = self._selected()
+        if info is not None:
+            note = "  [b](destructive)[/b]" if info.destructive else ""
+            self.query_one("#command-help", Static).update(
+                f"[b]{info.name}[/b]{note}\n{info.help}")
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        info = self._selected()
+        if info is not None:
+            self.app.push_screen(OptionsScreen(info))
+
+
+class OptionsScreen(Screen[None]):
+    """Option form + run for one palette command (CF2-010-T01-S02)."""
+
+    BINDINGS = [
+        Binding("ctrl+r", "run", "Run"),
+        Binding("escape", "app.pop_screen", "Cancel"),
+    ]
+
+    def __init__(self, info: CommandInfo) -> None:
+        super().__init__()
+        self._info = info
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Static(f"[b]{self._info.name}[/b]" +
+                     ("  [b](destructive — confirm gate pending, CF2-010-T03-S02)[/b]"
+                      if self._info.destructive else ""),
+                     id="cmd-title", markup=True)
+        for opt in self._info.options:
+            if opt.is_flag:
+                yield Checkbox(opt.flag, value=opt.default.lower() in ("true", "1"),
+                               id="flag" + opt.flag.replace("-", "_"))
+            else:
+                yield Input(value=opt.default, placeholder=opt.flag,
+                            id="opt" + opt.flag.replace("-", "_"))
+        yield Button("Run (ctrl+r)", id="run", variant="primary")
+        yield Footer()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "run":
+            self.action_run()
+
+    def action_run(self) -> None:
+        values = {}
+        for opt in self._info.options:
+            if opt.is_flag:
+                box = self.query_one("#flag" + opt.flag.replace("-", "_"), Checkbox)
+                values[opt.flag] = "true" if box.value else ""
+            else:
+                field = self.query_one("#opt" + opt.flag.replace("-", "_"), Input)
+                values[opt.flag] = field.value
+        argv = [sys.executable, "-m", "edo_infra", *build_argv(self._info, values)]
+        self.run_worker(lambda: self._execute(argv), thread=True,
+                        exclusive=True, group="command-run")
+
+    def _execute(self, argv: list[str]):
+        proc = subprocess.run(argv, capture_output=True, text=True)
+        self.app.call_from_thread(
+            self.app.push_screen,
+            OutputScreen(argv, proc.returncode, proc.stdout, proc.stderr))
+
+
+class OutputScreen(Screen[None]):
+    """Exit status + captured output of one palette command run."""
+
+    BINDINGS = [Binding("escape", "app.pop_screen", "Back")]
+
+    def __init__(self, argv: list[str], code: int, out: str, err: str) -> None:
+        super().__init__()
+        self._argv = argv
+        self._code = code
+        self._out = out
+        self._err = err
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Static(self._text(), id="output", markup=False)
+        yield Footer()
+
+    def _text(self) -> str:
+        text = "$ " + " ".join(self._argv) + f"\nexit code: {self._code}\n\n"
+        text += self._out or ""
+        if self._err:
+            text += "\n--- stderr ---\n" + self._err
+        return text
