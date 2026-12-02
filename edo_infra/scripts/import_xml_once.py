@@ -21,19 +21,19 @@ rdmo_app = sys.argv[1]
 xml_file = sys.argv[2]
 
 sys.path.insert(0, rdmo_app)
-import os
+import os  # noqa: E402  (after sys.path setup — bootstrap script)
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
-import django
+import django  # noqa: E402
 
 django.setup()
 
-from django.contrib.auth import get_user_model
-from django.contrib.sites.models import Site
-from rdmo.projects.imports import RDMOXMLImport
-from rdmo.projects.models import Membership, Project, Value
-from rdmo.projects.utils import save_import_values
+from django.contrib.auth import get_user_model  # noqa: E402
+from django.contrib.sites.models import Site  # noqa: E402
+from rdmo.projects.imports import RDMOXMLImport  # noqa: E402
+from rdmo.projects.models import Membership, Project, Value  # noqa: E402
+from rdmo.projects.utils import save_import_values  # noqa: E402
 
 user = get_user_model().objects.get(username="admin")
 request = types.SimpleNamespace(user=user)

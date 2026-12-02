@@ -67,7 +67,7 @@ import logging
 import urllib.parse
 from importlib.metadata import version as _package_version
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import click
 
@@ -430,6 +430,8 @@ def _derivation_summary(map_file: Path) -> dict:
 
     with open(map_file, encoding="utf-8") as f:
         spec = yaml.safe_load(f)
+    if not isinstance(spec, dict):
+        raise SystemExit(f"map file is not a mapping: {map_file}")
     derivs = []
     for cd in spec.get("class_derivations", {}).values():
         derivs.append({
@@ -603,19 +605,26 @@ def linked_instance(project_obj: dict, sensor_obj: dict | None) -> dict:
     project = _compact_node(sv, classes, "Project", project_obj)
 
     if sensor_obj is not None:
-        sms_sv = SchemaView(str(SMS_SCHEMA))
         sensor = _compact_node(sv, classes, "Sensor", sensor_obj)
         datasets = project.get("dcat:dataset")
         first = datasets[0] if isinstance(datasets, list) and datasets else datasets
         if isinstance(first, dict):
             first["prov:wasGeneratedBy"] = sensor
 
-    context = {p: str(e) for p, e in sv.schema.prefixes.items() if p != "linkml"}
+    schema = sv.schema
+    if schema is None or schema.prefixes is None:
+        raise SystemExit("internal schema has no prefixes")
+    # linkml_runtime stubs type `prefixes` as a list of Prefix; it is a
+    # string-keyed mapping at runtime — cast, don't fight the library
+    context = {p: str(e) for p, e in cast(dict, schema.prefixes).items()
+               if p != "linkml"}
     # the SMS CV prefix is not part of the internal schema but appears in
     # sensor values (measured quantities, units, ...)
     if sensor_obj is not None:
-        sms_ctx = SchemaView(str(SMS_SCHEMA)).schema.prefixes
-        for p, e in sms_ctx.items():
+        sms_schema = SchemaView(str(SMS_SCHEMA)).schema
+        sms_prefixes = cast(dict, sms_schema.prefixes) if (
+            sms_schema is not None and sms_schema.prefixes is not None) else {}
+        for p, e in sms_prefixes.items():
             context.setdefault(p, str(e))
     return {"@context": context, **project}
 
