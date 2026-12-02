@@ -14,8 +14,10 @@ from typing import Any
 
 from textual.app import App, ComposeResult
 from textual.binding import Binding
+from textual.containers import Horizontal, VerticalScroll
 from textual.screen import ModalScreen, Screen
-from textual.widgets import Button, Checkbox, DataTable, Footer, Header, Input, Static
+from textual.widgets import (Button, Checkbox, DataTable, Footer, Header,
+                             Input, RadioButton, RadioSet, Static)
 
 from .admin_tui import COLUMNS, detail_text, registry_rows
 from .commands import CommandInfo, build_argv, build_catalog
@@ -30,6 +32,7 @@ class EdoAdminApp(App[None]):
         Binding("r", "refresh_registry", "Re-scan"),
         Binding("c", "commands", "Commands"),
         Binding("v", "questionaries", "Questionaries"),
+        Binding("p", "projects", "Projects"),
         Binding("q", "quit", "Quit"),
     ]
 
@@ -111,6 +114,9 @@ class EdoAdminApp(App[None]):
 
     def action_questionaries(self) -> None:
         self.push_screen(QuestionaryScreen())
+
+    def action_projects(self) -> None:
+        self.push_screen(ProjectScreen())
 
 
 class QuestionaryScreen(Screen[None]):
@@ -250,6 +256,183 @@ class QuestionaryScreen(Screen[None]):
                              code, output, ""))
 
         self.run_worker(run, thread=True, exclusive=True, group="variant-op")
+
+
+class ProjectScreen(Screen[None]):
+    """Project actions reusing the FEAT-013 DOI drop-in machinery
+    (CF2-010-T03-S01): pick an installed catalog, check the feasibility,
+    review the report, create the project.  Create is enabled only for a
+    FEASIBLE verdict (the DropinScreen pattern) — never silently overwrites.
+    """
+
+    BINDINGS = [
+        Binding("r", "refresh", "Refresh catalogs"),
+        Binding("c", "check", "Check feasibility"),
+        Binding("escape", "app.pop_screen", "Back"),
+    ]
+
+    def __init__(self, conn_factory: Any | None = None,
+                 doi_json: str | None = None) -> None:
+        super().__init__()
+        #: injectable for tests (FakeRdmoConnection); None = the real bridge
+        self._conn_factory = conn_factory
+        #: optional cached DataCite JSON (offline mode for tests)
+        self._doi_json = doi_json
+        self._variants: list[Any] = []
+        self.result: Any = None
+        self.status_text = ""
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Input(placeholder="DOI (e.g. 10.5445/IR/1000162908)",
+                    id="doi-input")
+        yield RadioSet(id="catalog-picker")
+        yield Horizontal(
+            Button("Check feasibility (c)", id="check", variant="primary"),
+            Button("Create project", id="create", variant="success",
+                   disabled=True),
+            id="project-buttons",
+        )
+        yield Static("", id="project-status", markup=True)
+        yield VerticalScroll(id="report-scroll")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.action_refresh()
+
+    def _set_status(self, text: str, *, error: bool = False) -> None:
+        self.status_text = text
+        status = self.query_one("#project-status", Static)
+        status.update(text)
+        (status.add_class("error") if error
+         else status.remove_class("error"))
+
+    # -- installed-catalog refresh (thread worker, injectable conn) ----------
+    def action_refresh(self) -> None:
+        from .project_view import installed_variants
+
+        conn_factory = self._conn_factory
+        rdmo_app = self._rdmo_app()
+
+        def read() -> None:
+            conn = conn_factory(rdmo_app) if conn_factory else None
+            variants = installed_variants(rdmo_app, conn=conn)
+            self.app.call_from_thread(self._finish_refresh, variants)
+
+        self.run_worker(read, thread=True, exclusive=True,
+                        group="project-catalogs")
+
+    def _finish_refresh(self, variants: list[Any]) -> None:
+        self._variants = variants
+        picker = self.query_one("#catalog-picker", RadioSet)
+        picker.remove_children()
+        for variant in variants:
+            picker.mount(RadioButton(
+                f"{variant.label} ({variant.key})",
+                value=variant is variants[0]))
+        if variants:
+            self._set_status(
+                f"{len(variants)} installed catalog(s); pick one, enter a "
+                "DOI, c check feasibility")
+        else:
+            self._set_status(
+                "no installed catalog — add a questionary variant first (v)",
+                error=True)
+
+    def _selected_variant(self) -> Any | None:
+        picker = self.query_one("#catalog-picker", RadioSet)
+        buttons = list(picker.query(RadioButton))
+        for index, button in enumerate(buttons):
+            if button.value:
+                return self._variants[index]
+        return self._variants[0] if self._variants else None
+
+    # -- feasibility worker (blocking fetch + subprocess off the UI loop) ----
+    def action_check(self) -> None:
+        from .project_view import run_feasibility
+
+        doi = self.query_one("#doi-input", Input).value.strip()
+        variant = self._selected_variant()
+        if not variant:
+            self._set_status("no installed catalog to drop into", error=True)
+            return
+        if not doi:
+            self._set_status("enter a DOI first", error=True)
+            return
+        conn_factory = self._conn_factory
+        rdmo_app = self._rdmo_app()
+        doi_json = self._doi_json
+
+        def check() -> None:
+            try:
+                conn = conn_factory(rdmo_app) if conn_factory else None
+                result = run_feasibility(rdmo_app, doi, variant.key,
+                                         doi_json=doi_json, conn=conn)
+            except Exception as exc:  # loud, never crash the TUI
+                self.app.call_from_thread(
+                    self._finish_check, None,
+                    f"{type(exc).__name__}: {exc}")
+            else:
+                self.app.call_from_thread(self._finish_check, result, "")
+
+        self.run_worker(check, thread=True, exclusive=True,
+                        group="project-feasibility")
+
+    def _finish_check(self, result: Any, error: str) -> None:
+        if error:
+            self.result = None
+            self.query_one("#create", Button).disabled = True
+            self._set_status(f"Error: {error}", error=True)
+            return
+        self.result = result
+        scroll = self.query_one("#report-scroll", VerticalScroll)
+        scroll.remove_children()
+        # no id on the mounted report: remove_children is async, re-rendering
+        # with the same id would collide (DuplicateIds)
+        scroll.mount(Static(result.render(), markup=False))
+        verdict = "FEASIBLE" if result.feasible else "NOT FEASIBLE"
+        self.query_one("#create", Button).disabled = not result.feasible
+        self._set_status(
+            f"{verdict} — {result.meta.get('title') or result.doi} "
+            f"into '{result.variant.key}'")
+
+    # -- creation worker (blocking subprocess off the UI loop) ---------------
+    def action_create(self) -> None:
+        from .project_view import create_project
+
+        if self.result is None or not self.result.feasible:
+            return
+        result, rdmo_app = self.result, self._rdmo_app()
+        self._set_status(f"Creating the project in '{result.variant.key}' …")
+
+        def create() -> None:
+            try:
+                created = create_project(rdmo_app, result)
+            except Exception as exc:  # loud, never crash the TUI
+                self.app.call_from_thread(
+                    self._finish_create, None,
+                    f"{type(exc).__name__}: {exc}")
+            else:
+                self.app.call_from_thread(self._finish_create, created, "")
+
+        self.run_worker(create, thread=True, exclusive=True,
+                        group="project-create")
+
+    def _finish_create(self, created: Any, error: str) -> None:
+        if error:
+            self._set_status(
+                f"Error: {error} (the CLI offers --force for duplicate "
+                "titles)", error=True)
+            return
+        self.query_one("#create", Button).disabled = True
+        self.result = None
+        self._set_status(
+            f"Created project #{created.project_id} "
+            f"({created.values} values) — XML: {created.xml_path}")
+
+    def _rdmo_app(self) -> Any:
+        from .paths import DEFAULT_RDMO_APP
+        return Path(DEFAULT_RDMO_APP)
 
 
 class CommandsScreen(Screen[None]):
