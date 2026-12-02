@@ -10,6 +10,13 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "click>=8.1",
+]
+
+[project.optional-dependencies]
+# the Textual admin TUI ([[FEAT-011]]) — lazy-imported so edo-infra stays
+# click-only installable for scripts/CI; the tui command fails loudly
+# with an actionable message when the extra is missing
+tui = [
     "textual>=0.58",
 ]
 license = { text = "MIT" }

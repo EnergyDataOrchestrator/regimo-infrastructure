@@ -130,6 +130,18 @@ def test_cli_tui_loud_when_registry_package_missing(monkeypatch):
     assert "rdmo_questionary_tui" in result.output
 
 
+def test_cli_tui_loud_when_textual_missing(monkeypatch):
+    """No 'tui' extra installed -> clean, actionable exit (click-only core)."""
+    import sys
+
+    monkeypatch.setitem(sys.modules, "edo_infra.admin_tui_app", None)
+    runner = CliRunner()
+    result = runner.invoke(cli, ["tui"], catch_exceptions=True)
+    assert result.exit_code == 2
+    assert "tui' extra" in result.output or "tui` extra" in result.output
+    assert "textual" in result.output
+
+
 # -- Textual pilot smoke ---------------------------------------------------------
 
 
