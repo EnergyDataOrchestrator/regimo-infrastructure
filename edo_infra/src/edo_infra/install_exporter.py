@@ -25,7 +25,6 @@ Optional machine-access token: ``--create-token <username>`` runs
 from __future__ import annotations
 
 import subprocess
-import sys
 from pathlib import Path
 
 import click

@@ -1,86 +1,147 @@
 {
   "dmp": {
-    "title": "maDMP for Measurement_02",
-    "created": "2026-03-02T09:54:14.726258+00:00",
-    "modified": "2026-11-19T06:27:46.508569+00:00",
-    "contributor": [
+    "title": "maDMP for Active power generation through a photovoltaic installation in February 2023",
+    "created": "2026-11-23T03:36:20.248886+00:00",
+    "modified": "2026-12-01T20:37:09.887648+00:00",
+    "contact": {
+      "name": "mohamed.koubaa@kit.edu"
+    },
+    "cost": [
       {
-        "name": "A. Koubaa",
-        "mbox": "mohamed-anis.koubaa@kit.edu",
-        "role": [
-          "Responsible for preservation"
-        ]
+        "title": "Personal costs for data creation",
+        "value": 2.0,
+        "description": "Personal costs for data creation in PM"
       },
       {
-        "name": "A. Koubaa",
-        "role": [
-          "Responsible for metadata for bnetza_vorhabenpunkte_bbplg_2"
-        ]
+        "title": "Non personal costs for data creation",
+        "value": 5000,
+        "description": "Non personal costs for data creation in Euro",
+        "currency_code": "EUR"
+      },
+      {
+        "title": "Personal costs for data usage",
+        "value": 0,
+        "description": "Personal costs for data usage in PM"
+      },
+      {
+        "title": "Non personal costs for data usage",
+        "value": 1500,
+        "description": "Non personal costs for data usage in Euro",
+        "currency_code": "EUR"
+      },
+      {
+        "title": "Personal costs for data storage",
+        "value": 0,
+        "description": "Personal costs for data storage in PM"
+      },
+      {
+        "title": "Non personal costs for data storage",
+        "value": 2400,
+        "description": "Non personal costs for data storage in Euro",
+        "currency_code": "EUR"
+      },
+      {
+        "title": "Personal costs for metadata curation",
+        "value": 0.5,
+        "description": "Personal costs for metadata curation in PM"
+      },
+      {
+        "title": "Non personal costs for metadata curation",
+        "value": 1000,
+        "description": "Non personal costs for metadata curation in Euro",
+        "currency_code": "EUR"
+      },
+      {
+        "title": "Personal costs for PID curation",
+        "value": 0,
+        "description": "Personal costs for PID curation in PM"
+      },
+      {
+        "title": "Non personal costs for PID curation",
+        "value": 200,
+        "description": "Non personal costs for PID curation in Euro",
+        "currency_code": "EUR"
+      },
+      {
+        "title": "Personal costs for data anonymization",
+        "value": 0,
+        "description": "Personal costs for data anonymization in PM"
+      },
+      {
+        "title": "Non personal costs for data anonymization",
+        "value": 0,
+        "description": "Non personal costs for data anonymization in Euro",
+        "currency_code": "EUR"
+      },
+      {
+        "title": "Personal costs for data security",
+        "value": 0,
+        "description": "Personal costs for data security in PM"
+      },
+      {
+        "title": "Non personal costs for data security",
+        "value": 0,
+        "description": "Non personal costs for data security in Euro",
+        "currency_code": "EUR"
+      },
+      {
+        "title": "Personal costs for intellectual property rights",
+        "value": 0.25,
+        "description": "Personal costs for intellectual property rights in PM"
+      },
+      {
+        "title": "Non personal costs for intellectual property rights",
+        "value": 0,
+        "description": "Non personal costs for intellectual property rights in Euro",
+        "currency_code": "EUR"
+      },
+      {
+        "title": "Personal costs for preservation",
+        "value": 0.5,
+        "description": "Personal costs for preservation in PM"
+      },
+      {
+        "title": "Non personal costs for preservation",
+        "value": 1800,
+        "description": "Non personal costs for preservation in Euro",
+        "currency_code": "EUR"
       }
     ],
     "dataset": [
       {
-        "data_quality_assurance": [
-          "completeness checks",
-          "data reconciliation",
-          "sampling procedures"
-        ],
-        "description": "Der Datensatz enthält die Netzausbauvorhaben des Bundesbedarfsplangesetzes (BBPlG) als Linienpolygon und weiteren Vorhabeninformationen zum Verfahrensstand Ende des 1. Quartals 2027 (Variant 2).",
+        "description": "Measured active power produced\nPublished at: https://openenergy-platform.org/dataedit/view/model_draft/iai_active_power_pv_202303\nTemporal coverage: 2023-02-01 … 2023-02-28 (resolution 1 h, aggregation mean).\nLicense: CC-BY-4.0 (Creative Commons Attribution 4.0 International) — https://creativecommons.org/licenses/by/4.0/legalcode.\nColumns (3):\n- id (bigint) — unique identifier like generated for the panda data frame\n- datetime (timestamp) — Date and time in yyyy-MM-dd hh:mm:ss\n- active_power (float, unit KW) — Active power generated by the photovoltaic installation",
         "dataset_id": {
-          "identifier": "bnetza_vorhabenpunkte_bbplg_2",
+          "identifier": "Active power generation through a photovoltaic installation in February 2023",
           "type": "other"
         },
         "distribution": [
           {
             "title": "Storage during the project",
-            "access_url": "https://gitlab.kit.edu/kit/iai/it4edm/metadb",
             "data_access": "open",
             "format": [
-              "CSV and JSON"
+              "CSV (672 rows x 3 columns; columns: id, datetime, active_power)"
             ]
           },
           {
             "title": "Preservation after the project",
-            "data_access": "open",
-            "pid_system": "doi",
-            "host": {
-              "title": "Own institution"
-            },
-            "license": [
-              {
-                "license_ref": "https://creativecommons.org/licenses/by/4.0/",
-                "start_date": "2027-01-29"
-              }
-            ]
+            "data_access": "open"
           }
         ],
-        "issued": "2027-01-29",
-        "keyword": [
-          "Testing ecosystem",
-          "BBPlG"
-        ],
-        "personal_data": "yes",
-        "preservation_statement": "Basis of a publication / proof of good scientific practice; Legal obligations; Self-commitment",
-        "security_and_privacy": [
-          {
-            "title": "Access authentication",
-            "description": "Data is public under GeoNutzV."
-          }
-        ],
-        "sensitive_data": "yes",
-        "title": "bnetza_vorhabenpunkte_bbplg_2"
+        "personal_data": "unknown",
+        "sensitive_data": "unknown",
+        "title": "Active power generation through a photovoltaic installation in February 2023"
       }
     ],
     "dmp_id": {
-      "identifier": "urn:uuid:d9e575a1-7ae1-588a-be39-b44574958fa0",
+      "identifier": "urn:uuid:5b62b83d-2872-5695-85f2-4b237404dec1",
       "type": "urn"
     },
-    "project": [
+    "funding": [
       {
-        "title": "Measurement_02",
-        "description": "Example Measurement, as a child-project of IAI.",
-        "start": "2027-01-01",
-        "end": "2027-07-31"
+        "funder": {
+          "name": "Helmholtz Metadata Collaboration"
+        },
+        "funding_status": "granted"
       }
     ]
   }

@@ -116,6 +116,14 @@ classes:
       currency:
         range: string
         description: ISO 4217 currency code.
+      # maDMP 1.2 fields, added for the answers__to__madmp derivations
+      # (CF2-012-T03-S01): the exporter emits both alongside title/value.
+      description:
+        range: string
+        description: What the cost is for (e.g. "Personal costs for data creation in Euro").
+      currency_code:
+        range: string
+        description: ISO 4217 currency code (maDMP 1.2 `cost.currency_code`).
 
   Funding:
     description: maDMP `dmp/funding` — one entry per funding relation of the project.
