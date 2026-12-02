@@ -30,5 +30,12 @@ package-dir = { "" = "src" }
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.pytest.ini_options]
+testpaths = ["edo_infra/tests"]
+addopts = "-ra"
+markers = [
+    "live: tests that run against a real RDMO instance (none yet in this package; the offline suite is the default gate, CF2-010-T04-S02)",
+]
+
 [tool.uv]
 package = true
