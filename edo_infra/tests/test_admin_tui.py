@@ -255,3 +255,80 @@ def test_tui_pilot_palette_runs_dry_run_command(tmp_roots):
             assert "import payload" in text, text
 
     asyncio.run(scenario())
+
+
+def test_tui_pilot_destructive_gate_cancel(tmp_roots):
+    """reset-projects only fires after the confirm screen says yes (CF2-010-T03-S02)."""
+    import asyncio
+
+    from edo_infra.admin_tui_app import (
+        CommandsScreen, ConfirmScreen, EdoAdminApp, OptionsScreen)
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover(tmp_roots), tmp_roots)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("c")
+            await pilot.pause()
+            palette = app.screen
+            assert isinstance(palette, CommandsScreen)
+            commands = palette.query_one("#commands", DataTable)
+            commands.move_cursor(
+                row=palette._row_keys.index("reset-projects"))
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, OptionsScreen)
+
+            app.screen.action_run()  # destructive -> gate, no subprocess
+            await pilot.pause()
+            assert isinstance(app.screen, ConfirmScreen)
+
+            await pilot.press("n")  # cancel
+            await pilot.pause()
+            assert isinstance(app.screen, OptionsScreen)
+            # nothing ran: no command-run worker was ever started
+            assert not [w for w in app.workers if w.group == "command-run"]
+
+    asyncio.run(scenario())
+
+
+def test_tui_pilot_destructive_gate_confirm_runs_dry_run(tmp_roots):
+    """setup-instance --dry-run executes only after pressing y on the gate."""
+    import asyncio
+
+    from edo_infra.admin_tui_app import (
+        CommandsScreen, ConfirmScreen, EdoAdminApp, OptionsScreen)
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover(tmp_roots), tmp_roots)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("c")
+            await pilot.pause()
+            palette = app.screen
+            assert isinstance(palette, CommandsScreen)
+            commands = palette.query_one("#commands", DataTable)
+            commands.move_cursor(
+                row=palette._row_keys.index("setup-instance"))
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, OptionsScreen)
+
+            box = app.screen.query_one("#flag__dry_run", Checkbox)
+            box.value = True  # dry-run: the confirmed run stays side-effect free
+            await pilot.pause()
+            app.screen.action_run()
+            await pilot.pause()
+            assert isinstance(app.screen, ConfirmScreen)
+
+            await pilot.press("y")
+            for _ in range(100):
+                await pilot.pause(0.1)
+                if app.screen.__class__.__name__ == "OutputScreen":
+                    break
+            await pilot.pause()
+            text = str(app.screen.query_one("#output").render())
+            assert "exit code: 0" in text, text
+            assert "setup-instance" in text, text
+
+    asyncio.run(scenario())

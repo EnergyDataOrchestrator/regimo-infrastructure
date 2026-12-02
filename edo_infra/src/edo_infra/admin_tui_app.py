@@ -14,7 +14,7 @@ from typing import Any
 
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.screen import Screen
+from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, Checkbox, DataTable, Footer, Header, Input, Static
 
 from .admin_tui import COLUMNS, detail_text, registry_rows
@@ -195,6 +195,19 @@ class OptionsScreen(Screen[None]):
             self.action_run()
 
     def action_run(self) -> None:
+        if self._info.destructive:
+            # confirm gate (CF2-010-T03-S02): never fire destructive commands
+            # directly; callback form keeps us off the push_screen/worker pitfall
+            self.app.push_screen(ConfirmScreen(self._info), self._on_confirm,
+                                 wait_for_dismiss=False)
+            return
+        self._start_run()
+
+    def _on_confirm(self, confirmed: bool | None) -> None:
+        if confirmed:
+            self._start_run()
+
+    def _start_run(self) -> None:
         values = {}
         for opt in self._info.options:
             if opt.is_flag:
@@ -212,6 +225,40 @@ class OptionsScreen(Screen[None]):
         self.app.call_from_thread(
             self.app.push_screen,
             OutputScreen(argv, proc.returncode, proc.stdout, proc.stderr))
+
+
+class ConfirmScreen(ModalScreen[bool]):
+    """Reusable gate for destructive commands (CF2-010-T03-S02).
+
+    Dismisses with ``True`` (run it) / ``False`` (cancelled); the caller
+    receives the decision via the ``push_screen`` callback.
+    """
+
+    BINDINGS = [
+        Binding("y", "confirm", "Yes, run it"),
+        Binding("n", "cancel", "No"),
+        Binding("escape", "cancel", "No"),
+    ]
+
+    def __init__(self, info: CommandInfo) -> None:
+        super().__init__()
+        self._info = info
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Static(
+            f"[b red]{self._info.name} is destructive.[/b red]\n\n"
+            f"{self._info.help}\n\n"
+            "State will be changed or rebuilt. Run it?\n\n"
+            "[b]y[/b] = run   [b]n[/b] / esc = cancel",
+            id="confirm-text", markup=True)
+        yield Footer()
+
+    def action_confirm(self) -> None:
+        self.dismiss(True)
+
+    def action_cancel(self) -> None:
+        self.dismiss(False)
 
 
 class OutputScreen(Screen[None]):
