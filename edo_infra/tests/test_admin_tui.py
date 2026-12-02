@@ -8,6 +8,8 @@ canonical roots of the edo checkout; the Textual app runs under the pilot
 
 from __future__ import annotations
 
+import subprocess
+
 from click.testing import CliRunner
 from textual.widgets import Checkbox, DataTable
 
@@ -261,6 +263,88 @@ def test_tui_pilot_destructive_gate_cancel(tmp_roots):
             assert isinstance(app.screen, OptionsScreen)
             # nothing ran: no command-run worker was ever started
             assert not [w for w in app.workers if w.group == "command-run"]
+
+    asyncio.run(scenario())
+
+
+def test_tui_pilot_output_streams_and_surfaces_exit(tmp_roots):
+    """T04-S01: the palette run streams live and the chip ends OK (exit 0)."""
+    import asyncio
+
+    from edo_infra.admin_tui_app import (
+        CommandsScreen, EdoAdminApp, OptionsScreen)
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover(tmp_roots), tmp_roots)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("c")
+            await pilot.pause()
+            palette = app.screen
+            assert isinstance(palette, CommandsScreen)
+            commands = palette.query_one("#commands", DataTable)
+            commands.move_cursor(
+                row=palette._row_keys.index("install-pigeon-questionary"))
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, OptionsScreen)
+
+            box = app.screen.query_one("#flag__dry_run", Checkbox)
+            box.value = True
+            await pilot.pause()
+            app.screen.action_run()
+            # the pane is up before the child finished (streaming, not
+            # run-then-show) and the chip starts RUNNING
+            for _ in range(100):
+                await pilot.pause(0.02)
+                if app.screen.__class__.__name__ == "OutputScreen":
+                    break
+            await pilot.pause()
+            output = app.screen.query_one("#output")
+            text = str(output.render())
+            # after the run: exit surfaced, chip OK, output present
+            for _ in range(100):
+                await pilot.pause(0.1)
+                text = str(output.render())
+                if "exit code: 0" in text:
+                    break
+            assert "exit code: 0" in text, text
+            assert "OK" in text
+            assert "install-pigeon-questionary" in text
+
+    asyncio.run(scenario())
+
+
+def test_tui_pilot_output_cancel_terminates_running_child():
+    """T04-S01: x terminates a still-running child (cancellable UI)."""
+    import asyncio
+    import sys
+    import time as _time
+
+    from edo_infra.admin_tui_app import EdoAdminApp, OutputScreen
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover([]), [])
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            argv = [sys.executable, "-c", "import time; time.sleep(30)"]
+            screen = OutputScreen.streaming(argv)
+            app.push_screen(screen)
+            await pilot.pause()
+            proc = subprocess.Popen(argv, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
+            screen._attach_proc(proc)
+            await pilot.pause()
+            assert "RUNNING" in str(screen.query_one("#output").render())
+
+            await pilot.press("x")
+            for _ in range(50):
+                if proc.poll() is not None:
+                    break
+                _time.sleep(0.05)
+                await pilot.pause()
+            assert proc.poll() is not None  # the child is gone
+            assert "CANCELLED" in str(screen.query_one("#output").render())
 
     asyncio.run(scenario())
 

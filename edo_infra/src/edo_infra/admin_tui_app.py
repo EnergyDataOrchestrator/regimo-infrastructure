@@ -547,10 +547,21 @@ class OptionsScreen(Screen[None]):
                         exclusive=True, group="command-run")
 
     def _execute(self, argv: list[str]):
-        proc = subprocess.run(argv, capture_output=True, text=True)
-        self.app.call_from_thread(
-            self.app.push_screen,
-            OutputScreen(argv, proc.returncode, proc.stdout, proc.stderr))
+        """Run the two-env command, streaming its output live (T04-S01).
+
+        stderr is merged into stdout so both streams surface in order
+        without a second pipe; every line lands on the pane via
+        ``call_from_thread`` while the child runs.
+        """
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        screen = OutputScreen.streaming(argv)
+        self.app.call_from_thread(self.app.push_screen, screen)
+        self.app.call_from_thread(screen._attach_proc, proc)
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            self.app.call_from_thread(screen.append_line, line)
+        self.app.call_from_thread(screen.finish, proc.wait())
 
 
 class PreviewScreen(Screen[None]):
@@ -604,25 +615,83 @@ class ConfirmScreen(ModalScreen[bool]):
 
 
 class OutputScreen(Screen[None]):
-    """Exit status + captured output of one palette command run."""
+    """Live output pane + exit-status surface for one command run
+    (CF2-010-T04-S01).
 
-    BINDINGS = [Binding("escape", "app.pop_screen", "Back")]
+    Two modes:
 
-    def __init__(self, argv: list[str], code: int, out: str, err: str) -> None:
+    * *streaming* (``OutputScreen.streaming(argv)``): the palette worker
+      appends child-process lines via ``append_line`` (called through
+      ``call_from_thread``) and finishes with ``finish(code)`` — output is
+      visible while the two-env command runs;
+    * *static* (``OutputScreen(argv, code, out, err)``): a completed run's
+      captured output (questionary/project operations).
+
+    A running command stays cancellable from the UI (``x`` terminates the
+    child process); the chip shows RUNNING / OK / FAILED / CANCELLED.
+    """
+
+    BINDINGS = [
+        Binding("escape", "app.pop_screen", "Back"),
+        Binding("x", "cancel", "Cancel run", show=False),
+    ]
+
+    def __init__(self, argv: list[str], code: int | None, out: str = "",
+                 err: str = "") -> None:
         super().__init__()
         self._argv = argv
-        self._code = code
+        self._code = code          # None while the command is running
         self._out = out
         self._err = err
+        self._proc: Any = None     # set in streaming mode (for cancel)
+        self._cancelled = False
+
+    @classmethod
+    def streaming(cls, argv: list[str]) -> "OutputScreen":
+        """An empty pane a worker fills line by line."""
+        return cls(argv, None)
 
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static(self._text(), id="output", markup=False)
         yield Footer()
 
+    def _chip(self) -> str:
+        if self._cancelled:
+            return "CANCELLED"
+        if self._code is None:
+            return "RUNNING"
+        return "OK" if self._code == 0 else f"FAILED (exit {self._code})"
+
     def _text(self) -> str:
-        text = "$ " + " ".join(self._argv) + f"\nexit code: {self._code}\n\n"
-        text += self._out or ""
+        text = "$ " + " ".join(self._argv) + "\n" + self._chip() + "\n"
+        if self._code is not None:
+            text += f"exit code: {self._code}\n"
+        text += "\n" + self._out
         if self._err:
             text += "\n--- stderr ---\n" + self._err
         return text
+
+    def _update(self) -> None:
+        self.query_one("#output", Static).update(self._text())
+
+    # -- streaming API (called from the worker via call_from_thread) ---------
+    def _attach_proc(self, proc: Any) -> None:
+        self._proc = proc
+
+    def append_line(self, line: str) -> None:
+        self._out += line
+        self._update()
+
+    def finish(self, code: int) -> None:
+        self._code = code
+        self._update()
+
+    def action_cancel(self) -> None:
+        """Terminate a running child process (no-op when already done)."""
+        if self._code is not None or self._proc is None:
+            return
+        if self._proc.poll() is None:
+            self._cancelled = True
+            self._update()
+            self._proc.terminate()
