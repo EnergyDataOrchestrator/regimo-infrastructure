@@ -3,6 +3,18 @@
 All notable changes to the EDO infrastructure repository are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## [0.4.0] - 2026-12-03
+
+R2 Admin & Export (REL-004): the edo-infra admin TUI becomes the operating surface.
+
+### Added
+- Textual admin TUI ([[FEAT-011]]): questionaries, projects, streaming output and the offline test gate (PR #4).
+- Transformation registry exposed in the admin TUI ([[CF2-012]]-T04) (PR #3).
+- maDMP LinkML schema: optional multivalued `dataset.metadata` block (`Metadata.standard`), following the Cost-extension precedent ([[CF1-009]]-T03).
+
+### Changed
+- CF1-008 walkthrough refresh plus the CF2-012-T03-S01 cost target and type hygiene (PR #2).
+
 ## [0.3.0] - 2026-12-02
 
 R1 Foundation (REL-003): the edo-infra CLI becomes a package and gains the questionary install.
