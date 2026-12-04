@@ -48,10 +48,12 @@ from . import docker as D
 # ---------------------------------------------------------------------------
 TOOL_DIR = D.TOOL_DIR                      # .../fuseki-proto/tool
 PROTO_DIR = TOOL_DIR.parent                # .../fuseki-proto
-# research inputs copied verbatim from the projecting_spaces testbed
-SCRIPTS_DIR = PROTO_DIR / "inputs"
-# the linked DMP+SMS internal-format instance (CF2-005) is the default input
-LINKED_DEFAULT = SCRIPTS_DIR / "internal-format" / "linked-instance.example.json"
+ROOT_DIR = PROTO_DIR.parent.parent         # repository root
+# the linked DMP+SMS regimo instance (CF2-005) is the default input
+# the linked DMP+SMS regimo instance (CF2-005) is the default input
+LINKED_DEFAULT = (
+    ROOT_DIR / "schema" / "ontology" / "Docs" / "linked-instance.example.json"
+)
 
 # the internal-format schema the packaged graph conforms to (reference)
 SCHEMA_REL = (
