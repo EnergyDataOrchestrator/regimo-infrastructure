@@ -1,15 +1,16 @@
 """agnostic_trip.py — map-driven round trip, realisation of card CF2-004.
 
 This is the **second, agnostic way** of performing the CF2-003 transformation:
-instead of hand-coding every rule of `inputs/trafos/patterns.md` in Python
+instead of hand-coding every rule of `schema/transformations/patterns.md` in Python
 (``trip.py``, card CF2-003), the transformation logic lives in two **LinkML
 Map** files (linkml-map TransformationSpecifications) that compile the
-research-input transformations into the internal format
-(`inputs/trafos/<source>__to__internal/map.linkml-map.yaml`, mirroring the
+research-input transformations into the regimo interlingua (formerly "internal
+format"; DDD Phase 1 rename 2026-12-04)
+(`schema/transformations/<source>__to__regimo/map.linkml-map.yaml`, mirroring the
 canonical registry tree `schema/transformations/`):
 
-  * ``inputs/trafos/dmp__to__internal/map.linkml-map.yaml``  — rules P1–P47
-  * ``inputs/trafos/sms__to__internal/map.linkml-map.yaml``  — rules S1–S16
+  * ``schema/transformations/dmp__to__regimo/map.linkml-map.yaml``  — rules P1–P47
+  * ``schema/transformations/sms__to__regimo/map.linkml-map.yaml``  — rules S1–S16
 
 The executing tool (`fuseki-proto agnostic-trip`) is *agnostic* with respect
 to the rules: it only wires the engine and serialises the result.
@@ -102,23 +103,24 @@ from .trip import (
 # ---------------------------------------------------------------------------
 TOOL_DIR = D.TOOL_DIR                      # .../fuseki-proto/tool
 PROTO_DIR = TOOL_DIR.parent                # .../fuseki-proto
-# the research inputs (dmp/sms/trafos/linkml) were copied verbatim from the
-# projecting_spaces testbed into inputs/ so the tool is self-contained
-# (see inputs/README.md). The trafos specs follow the canonical registry tree
-# layout (schema/transformations/<source>__to__<target>/map.linkml-map.yaml,
-# CF2-012-T01-S03); inputs/trafos/ mirrors that layout — the tree in
-# schema/transformations/ is the single source of truth.
-SCRIPTS_DIR = PROTO_DIR / "inputs"
-TRAFO_DIR = SCRIPTS_DIR / "trafos"
-LINKML_DIR = SCRIPTS_DIR / "linkml"
-DMP_MAP_DEFAULT = TRAFO_DIR / "dmp__to__internal" / "map.linkml-map.yaml"
-SMS_MAP_DEFAULT = TRAFO_DIR / "sms__to__internal" / "map.linkml-map.yaml"
-COLUMNS_MAP_DEFAULT = TRAFO_DIR / "columns__to__internal" / "map.linkml-map.yaml"
-MADMP_SCHEMA = LINKML_DIR / "05_P05_S05_madmp-schema.yaml"
-SMS_SCHEMA = LINKML_DIR / "05_P05_S05_sms-schema.yaml"
-COLUMNS_SCHEMA = LINKML_DIR / "05_P05_S05_columns-schema.yaml"
-INTERNAL_SCHEMA = LINKML_DIR / "05_P05_S05_internal-format-schema.yaml"
-SMS_DIR = SCRIPTS_DIR / "sms"
+# The schema/map/fixture corpus lives in its bounded contexts since the
+# 2026-12-04 promotion (DDD refactoring): transformations in
+# schema/transformations/<source>__to__<target>/, the regimo interlingua and
+# its docs in schema/ontology/. The fuseki-proto corpus folder inputs/ was
+# dissolved; only the feasibility-study prototype scripts stay here
+# (prototype/).
+ROOT_DIR = PROTO_DIR.parent.parent         # repository root
+SCHEMA_TRAFO_DIR = ROOT_DIR / "schema" / "transformations"
+ONTOLOGY_DIR = ROOT_DIR / "schema" / "ontology"
+DMP_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "dmp__to__regimo" / "map.linkml-map.yaml"
+SMS_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "sms__to__regimo" / "map.linkml-map.yaml"
+COLUMNS_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "columns__to__regimo" / "map.linkml-map.yaml"
+MADMP_SCHEMA = ONTOLOGY_DIR / "Models" / "madmp-edo.yaml"
+SMS_SCHEMA = SCHEMA_TRAFO_DIR / "sms__to__regimo" / "sms-source-schema.yaml"
+COLUMNS_SCHEMA = SCHEMA_TRAFO_DIR / "columns__to__regimo" / "columns-source-schema.yaml"
+INTERNAL_SCHEMA = ONTOLOGY_DIR / "Models" / "regimo-schema.yaml"
+SMS_DIR = SCHEMA_TRAFO_DIR / "sms__to__regimo" / "fixtures"
+DMP_FIXTURES_DIR = SCHEMA_TRAFO_DIR / "dmp__to__regimo" / "fixtures"
 AGNOSTIC_DIR = PROTO_DIR / "data" / "agnostic-trip"
 
 
@@ -488,8 +490,8 @@ def agnostic_trip(ctx, port, user, password, dataset):
     """CF2-004 round trip: map-driven transform -> store -> dump -> verify.
 
     Realises the CF2-003 scenarios with the transformation logic taken from
-    the LinkML Map files in inputs/trafos/<source>__to__internal/
-    (dmp-to-internal and sms-to-internal); see inputs/trafos/README.md for
+    the LinkML Map files in schema/transformations/<source>__to__regimo/
+    (dmp-to-regimo and sms-to-regimo); see schema/transformations/agnostic-trip.md for
     the full documentation.
     """
     ctx.obj = {
@@ -508,7 +510,7 @@ def agnostic_trip(ctx, port, user, password, dataset):
 @click.option("--sms-property", "property_paths", multiple=True,
               type=click.Path(exists=True, dir_okay=False),
               default=[str(p) for p in _default_property_files()],
-              show_default="(all device-*-property-*.json under inputs/sms/)",
+              show_default="(all device-*-property-*.json under schema/transformations/sms__to__regimo/fixtures/)",
               help="SMS device-property JSON:API records (repeatable).")
 @click.option("--dmp-map", "dmp_map", type=click.Path(exists=True, dir_okay=False),
               default=str(DMP_MAP_DEFAULT), show_default=True,
@@ -748,7 +750,7 @@ def store_cmd(obj, graph_path, wipe, validate):
 @click.option("--sms-property", "property_paths", multiple=True,
               type=click.Path(exists=True, dir_okay=False),
               default=[str(p) for p in _default_property_files()],
-              show_default="(all device-*-property-*.json under inputs/sms/)")
+              show_default="(all device-*-property-*.json under schema/transformations/sms__to__regimo/fixtures/)")
 @click.option("--columns", "columns_paths", multiple=True,
               type=click.Path(exists=True, dir_okay=False),
               help="Columns manifest (JSON, rules C1-C6) to attach; repeatable.")

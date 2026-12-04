@@ -1,7 +1,7 @@
 """Unit tests for the ``edo-infra install-pigeon-questionary`` command.
 
-CF2-0011-T04-S03: the command delegates to ``rdmo_questionary_tui``; these
-tests use :class:`rdmo_questionary_tui.rdmo_bridge.FakeRdmoConnection` so no
+CF2-0011-T04-S03: the command delegates to ``rdmo_questionary``; these
+tests use :class:`rdmo_questionary.rdmo_bridge.FakeRdmoConnection` so no
 live RDMO instance is needed.
 """
 
@@ -20,8 +20,8 @@ from edo_infra.install_pigeon_questionary import (
     run_verify,
 )
 
-from rdmo_questionary_tui.rdmo_bridge import FakeRdmoConnection
-from rdmo_questionary_tui.variants import get_variant
+from rdmo_questionary.rdmo_bridge import FakeRdmoConnection
+from rdmo_questionary.variants import get_variant
 
 
 def _inspect_stdout(installed: bool) -> str:

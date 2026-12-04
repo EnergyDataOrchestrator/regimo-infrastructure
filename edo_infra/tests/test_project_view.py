@@ -11,9 +11,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from rdmo_questionary_tui.rdmo_bridge import FakeRdmoConnection
-from rdmo_questionary_tui.transform_registry import discover
-from rdmo_questionary_tui.variants import OEP
+from rdmo_questionary.rdmo_bridge import FakeRdmoConnection
+from rdmo_questionary.transform_registry import discover
+from rdmo_questionary.variants import OEP
 
 from edo_infra.project_view import (
     create_project,
@@ -22,7 +22,7 @@ from edo_infra.project_view import (
 )
 
 DATA = (Path(__file__).resolve().parents[2] / ".." / "components"
-        / "socket-rdmo" / "rdmo-questionary-tui" / "tests" / "fixtures"
+        / "socket-rdmo" / "rdmo-questionary" / "tests" / "fixtures"
         / "datacite-10.5445-ir-1000162908.json").resolve()
 
 CATALOG = "https://kit.edu/terms/questions/catalog/pigeon"
@@ -85,7 +85,7 @@ def test_create_project_runs_the_creation_payload(tmp_path):
             "values": 3, "set_values": 0, "xml_out": "/tmp/p.xml",
             "skipped": [],
         }))
-    from rdmo_questionary_tui.creation import CreationResult
+    from rdmo_questionary.creation import CreationResult
 
     created = create_project(tmp_path, _feasible_result(tmp_path), conn=conn)
     assert isinstance(created, CreationResult)

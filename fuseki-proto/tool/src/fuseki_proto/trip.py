@@ -4,9 +4,9 @@ Implements the three acceptance scenarios of card CF2-003 ("Transformationen
 von DMP und SMS ins interne Format") against a concrete instance:
 
   1. **Transformation rules documented** — `transform` applies the catalogue in
-     `inputs/trafos/patterns.md` (rules P1–P47, S1–S16) to the maDMP export
-     `inputs/dmp/measurement_02/Measurement_02-13.json` and the SMS device
-     `inputs/sms/device-67.json` (+ device-property files) and records every
+     `schema/transformations/patterns.md` (rules P1–P47, S1–S16) to the maDMP export
+     `schema/transformations/dmp__to__regimo/fixtures/measurement_02/Measurement_02-13.json` and the SMS device
+     `schema/transformations/sms__to__regimo/fixtures/device-67.json` (+ device-property files) and records every
      applied rule, translation decision and documented loss in the report.
   2. **The transformed project is stored** — `store` wipes and (re)loads the
      internal-format graph into the `/projects` TDB2 dataset, confirms
@@ -50,10 +50,12 @@ from . import docker as D
 TOOL_DIR = D.TOOL_DIR                      # .../fuseki-proto/tool
 PROTO_DIR = TOOL_DIR.parent                # .../fuseki-proto
 # the research inputs (dmp/sms) were copied verbatim from the projecting_spaces
-# testbed into inputs/ so the tool is self-contained (see inputs/README.md).
-SCRIPTS_DIR = PROTO_DIR / "inputs"
-DMP_DEFAULT = SCRIPTS_DIR / "dmp" / "measurement_02" / "Measurement_02-13.json"
-SMS_DIR = SCRIPTS_DIR / "sms"
+# fixtures live in their bounded contexts (schema/transformations/*__to__regimo/fixtures)
+ROOT_DIR = PROTO_DIR.parent.parent         # repository root
+DMP_FIXTURES_DIR = ROOT_DIR / "schema" / "transformations" / "dmp__to__regimo" / "fixtures"
+SMS_DIR = ROOT_DIR / "schema" / "transformations" / "sms__to__regimo" / "fixtures"
+PATTERNS_DEFAULT = ROOT_DIR / "schema" / "transformations" / "patterns.md"
+DMP_DEFAULT = DMP_FIXTURES_DIR / "measurement_02" / "Measurement_02-13.json"
 DEVICE_DEFAULT = SMS_DIR / "device-67.json"
 SHAPES_FILE = PROTO_DIR / "shapes" / "project-claim-shapes.ttl"
 TRIP_DIR = PROTO_DIR / "data" / "trip"
@@ -100,7 +102,7 @@ SPARQL_PREFIXES = (
 )
 
 # ---------------------------------------------------------------------------
-# mapping tables (inputs/trafos/patterns.md)
+# mapping tables (schema/transformations/patterns.md)
 # ---------------------------------------------------------------------------
 # P8: role_template free text -> RDA maDMP contributor-type CV. First matching
 # regex wins; anything unmatched falls back to "Other" (documented default).
@@ -902,7 +904,7 @@ def trip(ctx, port, user, password, dataset):
 
     Realises the three acceptance scenarios of card CF2-003 against the
     maDMP export Measurement_02-13.json and the SMS device-67 record;
-    see inputs/trafos/README.md for the full documentation.
+    see schema/transformations/agnostic-trip.md for the full documentation.
     """
     ctx.obj = {
         "base_url": f"http://127.0.0.1:{port}",
@@ -920,7 +922,7 @@ def trip(ctx, port, user, password, dataset):
 @click.option("--sms-property", "property_paths", multiple=True,
               type=click.Path(exists=True, dir_okay=False),
               default=[str(p) for p in _default_property_files()],
-              show_default="(all device-*-property-*.json under inputs/sms/)",
+              show_default="(all device-*-property-*.json under schema/transformations/sms__to__regimo/fixtures/)",
               help="SMS device-property JSON records (repeatable).")
 @click.option("--out", "out_dir", type=click.Path(file_okay=False), default=None,
               help="Artifacts directory (default: data/trip/<timestamp>).")
@@ -1026,7 +1028,7 @@ def store_cmd(obj, graph_path, wipe, validate):
 @click.option("--sms-property", "property_paths", multiple=True,
               type=click.Path(exists=True, dir_okay=False),
               default=[str(p) for p in _default_property_files()],
-              show_default="(all device-*-property-*.json under inputs/sms/)")
+              show_default="(all device-*-property-*.json under schema/transformations/sms__to__regimo/fixtures/)")
 @click.pass_obj
 def verify_cmd(obj, dmp_path, device_path, property_paths):
     """Scenario 3: dump /projects and verify field-level equality with the sources."""

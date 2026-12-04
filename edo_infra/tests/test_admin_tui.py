@@ -15,6 +15,7 @@ from textual.widgets import Checkbox, DataTable
 
 from edo_infra.admin_tui import (
     CANONICAL_ROOTS,
+    EDO_ROOT,
     detail_text,
     load_registry,
     registry_rows,
@@ -22,7 +23,7 @@ from edo_infra.admin_tui import (
 )
 from edo_infra.cli import cli
 
-from rdmo_questionary_tui.transform_registry import discover
+from rdmo_questionary.transform_registry import discover
 
 # tmp_roots / VALID_SPEC live in tests/conftest.py (shared with the
 # CF2-010-T02 questionary-view tests)
@@ -112,9 +113,9 @@ def test_resolve_roots_explicit_overrides(tmp_path):
 
 
 def test_canonical_roots_exist_in_checkout():
-    """The edo checkout ships both canonical roots — the TUI's default view."""
+    """The edo checkout ships the canonical root — the TUI's default view."""
+    assert CANONICAL_ROOTS == (EDO_ROOT / "schema" / "transformations",)
     assert CANONICAL_ROOTS[0].is_dir(), CANONICAL_ROOTS[0]
-    assert CANONICAL_ROOTS[1].is_dir(), CANONICAL_ROOTS[1]
 
 
 def test_load_registry_over_canonical_roots_finds_answers__to__madmp():
@@ -140,7 +141,7 @@ def test_cli_tui_loud_when_registry_package_missing(monkeypatch):
     def boom():
         # mirrors the real _lazy_registry behaviour (loud message + exit 2)
         click.echo(
-            "ERROR: the 'rdmo_questionary_tui' package is not importable in "
+            "ERROR: the 'rdmo_questionary' package is not importable in "
             "this environment. Run this command from the edo umbrella env.",
             err=True)
         raise SystemExit(2)
@@ -149,7 +150,7 @@ def test_cli_tui_loud_when_registry_package_missing(monkeypatch):
     runner = CliRunner()
     result = runner.invoke(cli, ["tui"], catch_exceptions=True)
     assert result.exit_code == 2
-    assert "rdmo_questionary_tui" in result.output
+    assert "rdmo_questionary" in result.output
 
 
 def test_cli_tui_loud_when_textual_missing(monkeypatch):

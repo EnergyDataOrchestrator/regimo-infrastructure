@@ -1,6 +1,6 @@
 """Project-action logic for the edo-infra admin TUI (CF2-010-T03-S01).
 
-Reuses the FEAT-013 DOI drop-in machinery from ``rdmo_questionary_tui`` —
+Reuses the FEAT-013 DOI drop-in machinery from ``rdmo_questionary`` —
 installed-catalog resolution, the read-only feasibility evaluation and the
 project creation payload — without duplicating any of it.  Like
 :mod:`edo_infra.questionary_view` the imports are lazy with a loud,
@@ -18,17 +18,17 @@ import click
 def _lazy():
     """Import the FEAT-013 orchestration modules, or exit loudly."""
     try:
-        from rdmo_questionary_tui import creation, dropin
+        from rdmo_questionary import creation, dropin
     except ImportError as exc:  # pragma: no cover - depends on outer env
         click.echo(
-            "ERROR: the 'rdmo_questionary_tui' package is not importable in "
+            "ERROR: the 'rdmo_questionary' package is not importable in "
             f"this environment ({exc}).\n"
             "       It is a uv-workspace member of the edo umbrella "
-            "(components/socket-rdmo/rdmo-questionary-tui).\n"
+            "(components/socket-rdmo/rdmo-questionary).\n"
             "       Run this command from the edo umbrella env, or install "
             "the package, e.g.:\n"
             "         uv pip install -e "
-            "components/socket-rdmo/rdmo-questionary-tui",
+            "components/socket-rdmo/rdmo-questionary",
             err=True,
         )
         raise SystemExit(2) from exc
@@ -38,7 +38,7 @@ def _lazy():
 def _connection(rdmo_app: Path, conn: Any):
     """Return ``conn`` or a real bridge connection (test seam)."""
     if conn is None:
-        from rdmo_questionary_tui import rdmo_bridge
+        from rdmo_questionary import rdmo_bridge
         conn = rdmo_bridge.HostRdmoConnection(rdmo_app=rdmo_app)
     assert conn is not None  # for the type checker
     return conn
@@ -64,12 +64,12 @@ def run_feasibility(
 ) -> Any:
     """Read-only DOI drop-in evaluation for ``doi`` into variant ``key``.
 
-    Returns the :class:`~rdmo_questionary_tui.dropin.DropinResult` (plan +
+    Returns the :class:`~rdmo_questionary.dropin.DropinResult` (plan +
     coverage report + feasibility verdict).  Never writes.
     """
     _creation, dropin = _lazy()
     conn = _connection(rdmo_app, conn)
-    from rdmo_questionary_tui import variants
+    from rdmo_questionary import variants
     return dropin.run_feasibility(conn, doi, variants.get_variant(key),
                                   doi_json=doi_json)
 

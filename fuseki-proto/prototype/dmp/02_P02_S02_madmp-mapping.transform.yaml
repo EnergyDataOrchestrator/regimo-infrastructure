@@ -3,7 +3,7 @@
 # Concrete mappings for the EDO feasibility study (step 02, DMP Erstellung).
 # Transforms the wide RDMO answers object (`RdmoAnswers`, produced from the
 # flat export of an RDMO project such as http://127.0.0.1:8000/projects/4/)
-# into a minimal maDMP JSON conforming to `madmp-lightmodel.yaml`.
+# into a minimal maDMP JSON conforming to `madmp-edo.yaml`.
 #
 # Expression notes
 # ----------------

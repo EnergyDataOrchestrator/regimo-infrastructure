@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from rdmo_questionary_tui.transform_registry import discover
+from rdmo_questionary.transform_registry import discover
 
 from edo_infra.questionary_view import (
     add_variant,

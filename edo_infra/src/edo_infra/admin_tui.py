@@ -5,7 +5,7 @@ transformation specification the registry discovers (canonical
 ``map.linkml-map.yaml`` folders + legacy flat specs) and shows the details of
 the selected spec — no changes, a read-only surface for the data steward.
 
-The registry lives in ``rdmo_questionary_tui.transform_registry`` (a
+The registry lives in ``rdmo_questionary.transform_registry`` (a
 uv-workspace member of the edo umbrella).  Like the rest of ``edo-infra`` the
 import is lazy with a loud, actionable error so the package stays installable
 standalone (click-only).
@@ -26,7 +26,6 @@ from .paths import EDO_ROOT
 #: the canonical registry roots in the edo checkout
 CANONICAL_ROOTS = (
     EDO_ROOT / "schema" / "transformations",
-    EDO_ROOT / "infrastructure" / "fuseki-proto" / "inputs" / "trafos",
 )
 
 #: marker columns of the registry table (pure data, unit-tested)
@@ -36,17 +35,17 @@ COLUMNS = ("key", "transformation", "classes", "status")
 def _lazy_registry():
     """Import the registry, or exit with a helpful message."""
     try:
-        from rdmo_questionary_tui.transform_registry import discover
+        from rdmo_questionary.transform_registry import discover
     except ImportError as exc:  # pragma: no cover - depends on outer env
         click.echo(
-            "ERROR: the 'rdmo_questionary_tui' package is not importable in "
+            "ERROR: the 'rdmo_questionary' package is not importable in "
             f"this environment ({exc}).\n"
             "       It is a uv-workspace member of the edo umbrella "
-            "(components/socket-rdmo/rdmo-questionary-tui).\n"
+            "(components/socket-rdmo/rdmo-questionary).\n"
             "       Run this command from the edo umbrella env, or install "
             "the package, e.g.:\n"
             "         uv pip install -e "
-            "components/socket-rdmo/rdmo-questionary-tui",
+            "components/socket-rdmo/rdmo-questionary",
             err=True,
         )
         raise SystemExit(2) from exc

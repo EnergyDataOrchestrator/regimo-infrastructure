@@ -30,7 +30,7 @@ uv run --project infrastructure/edo_infra edo-infra --help
 | `reset-projects` | Delete all (or all-but`--keep ID`) RDMO projects so fixture projects can be re-imported cleanly. `--list` shows what would happen. Cascades values/snapshots/memberships; catalogs, questionnaires and users stay. |
 | `setup-instance` | Build/create the local RDMO dev instance from scratch: create `env` (uv, Python 3.12), install the latest PyPI `rdmo`, copy `config/settings/sample.local.py` to `config/settings/local.py` (only if `local.py` is missing — existing settings are never overwritten), run `manage.py migrate` and create superuser `admin`/`admin` (only if that username doesn't exist). Idempotent — safe to re-run. `--dry-run` previews the plan, `--python` picks the Python version. |
 | `add-dataset` | Add a `project/dataset` block (id/name/description/format/creation date) to a fixture project XML, optionally with paper rows from a CSV (`--papers`, columns Author, Publication Date, Title). Idempotent: aborts when a dataset with the same name already exists. |
-| `tui` | Open the edo-infra admin TUI — the transformation registry browser ([[FEAT-011]] seed): lists every linkml-map transformation spec the registry discovers over the canonical roots (`schema/transformations`, `fuseki-proto/inputs/trafos`) plus `--root` overrides, shows the selected spec's detail (source → target schema, class count, file), `r` re-scans, `q` quits. Broken spec files are listed as loud `error` rows, never hidden. Needs the `rdmo_questionary_tui` package (loud exit 2 when missing). |
+| `tui` | Open the edo-infra admin TUI — the transformation registry browser ([[FEAT-011]] seed): lists every linkml-map transformation spec the registry discovers over the canonical roots (`schema/transformations`) plus `--root` overrides, shows the selected spec's detail (source → target schema, class count, file), `r` re-scans, `q` quits. Broken spec files are listed as loud `error` rows, never hidden. Needs the `rdmo_questionary` package (loud exit 2 when missing). |
 
 ## Examples
 
@@ -54,4 +54,4 @@ All commands default to `infrastructure/Servers/rdmo-app` (`--rdmo_app`) and
 It is the growing home for **local instance administration tooling** — beyond
 the click CLI it will get its own **Textual terminal UI** for interactive
 administration (questionaries, projects, plugins), mirroring the pattern of
-`components/socket-rdmo/rdmo-questionary-tui`.
+`components/socket-rdmo/rdmo-questionary`.

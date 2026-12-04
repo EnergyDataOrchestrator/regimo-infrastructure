@@ -4,7 +4,7 @@ Replicates ProjectImportMixin.import_file() for a *new* project, without HTTP.
 Run with the instance python from the edo-fresh root:
 
     infrastructure/Servers/rdmo-app/env/bin/python \
-        infrastructure/fuseki-proto/inputs/dmp/import_measurement_02.py
+        infrastructure/fuseki-proto/prototype/dmp/import_measurement_02.py
 """
 import os
 import sys

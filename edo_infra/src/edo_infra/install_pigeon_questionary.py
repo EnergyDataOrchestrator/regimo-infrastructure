@@ -1,10 +1,10 @@
 """Install the EDO Pigeon questionary variants into the local RDMO instance.
 
-This command is a thin delegation to the ``rdmo-questionary-tui`` package
+This command is a thin delegation to the ``rdmo-questionary`` package
 (FEAT-010, merged via PR #3): it does **not** re-implement the ORM logic but
-reuses the package's payloads (:func:`rdmo_questionary_tui.orm_ops.import_script`
+reuses the package's payloads (:func:`rdmo_questionary.orm_ops.import_script`
 / ``inspect_script``) executed inside the RDMO instance env via
-:class:`rdmo_questionary_tui.rdmo_bridge.HostRdmoConnection` — the same
+:class:`rdmo_questionary.rdmo_bridge.HostRdmoConnection` — the same
 two-env pattern as the rest of ``edo-infra``: stdlib-only payload text is
 generated in the *outer* env and runs in the *instance* env
 (``Servers/rdmo-app/env/bin/python``), the only environment that has
@@ -16,7 +16,7 @@ installed questionary.  The import order is a hard dependency
 (attributes → options → sections → catalog) and is encoded in
 ``orm_ops.import_script``.
 
-``rdmo_questionary_tui`` is imported lazily: ``edo-infra`` stays installable
+``rdmo_questionary`` is imported lazily: ``edo-infra`` stays installable
 standalone (click-only dependency); inside the edo uv-workspace umbrella env
 the package is always present (it is a workspace member of ``pyproject.toml``).
 """
@@ -37,19 +37,19 @@ _RESULT_MARKER = "RESULT "
 def _lazy_import():
     """Import the delegating package, or exit with a helpful message."""
     try:
-        from rdmo_questionary_tui import orm_ops
-        from rdmo_questionary_tui.rdmo_bridge import HostRdmoConnection
-        from rdmo_questionary_tui.variants import get_variant
+        from rdmo_questionary import orm_ops
+        from rdmo_questionary.rdmo_bridge import HostRdmoConnection
+        from rdmo_questionary.variants import get_variant
     except ImportError as exc:  # pragma: no cover - depends on outer env
         click.echo(
-            "ERROR: the 'rdmo_questionary_tui' package is not importable in "
+            "ERROR: the 'rdmo_questionary' package is not importable in "
             f"this environment ({exc}).\n"
             "       It is a uv-workspace member of the edo umbrella "
-            "(components/socket-rdmo/rdmo-questionary-tui).\n"
+            "(components/socket-rdmo/rdmo-questionary).\n"
             "       Run this command from the edo umbrella env, or install "
             "the package, e.g.:\n"
             "         uv pip install -e "
-            "components/socket-rdmo/rdmo-questionary-tui",
+            "components/socket-rdmo/rdmo-questionary",
             err=True,
         )
         raise SystemExit(2) from exc
@@ -83,7 +83,7 @@ def run_install(conn, variant, dry_run: bool = False) -> bool:
     Returns the verified installed-state.  With ``dry_run`` the ORM payloads
     are printed instead of executed.
     """
-    from rdmo_questionary_tui import orm_ops
+    from rdmo_questionary import orm_ops
 
     import_script = orm_ops.import_script(variant)
     inspect_script = orm_ops.inspect_script(variant)
@@ -118,7 +118,7 @@ def run_install(conn, variant, dry_run: bool = False) -> bool:
 
 def run_verify(conn, variant) -> bool:
     """Report the currently installed state of ``variant`` (no changes)."""
-    from rdmo_questionary_tui import orm_ops
+    from rdmo_questionary import orm_ops
 
     result = conn.run_python(orm_ops.inspect_script(variant))
     if result.returncode != 0:
@@ -145,7 +145,7 @@ def install_pigeon_questionary(rdmo_app: Path, variant: str,
                                verify_only: bool, dry_run: bool):
     """Install an EDO Pigeon questionary variant (OEP / KIT / Dublin-Core).
 
-    Delegates to the rdmo-questionary-tui package: the import runs idempotently
+    Delegates to the rdmo-questionary package: the import runs idempotently
     inside the RDMO instance env (attributes → options → sections → catalog).
     """
     orm_ops, HostRdmoConnection, get_variant = _lazy_import()
