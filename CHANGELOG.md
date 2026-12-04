@@ -3,6 +3,14 @@
 All notable changes to the EDO infrastructure repository are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## [0.4.3] - 2026-12-04
+
+DDD refactoring merge (`refactor/ddd` → `main`, Phases 0–3).
+
+### Changed
+- Fuseki prototype consolidation: `fuseki-proto/inputs/` (13 000+ lines of historical inputs — DMP fixtures, SMS payloads, internal-format drafts, transformation references) promoted or archived: the reusable ontology/provenance material lives in `schema/ontology` (`Docs/`, `Docs/provenance/`), the prototype scripts move to `fuseki-proto/prototype/`, the rest is retired. The prototype target schema is renamed `madmp-edo.yaml` (DDD Phase 1).
+- Admin/edo-infra TUIs adopt the `rdmo-questionary` component naming (command convention: one distribution = one component = one command).
+
 ## [0.4.2] - 2026-12-04
 
 Content-neutral harmonisation release (REL-004 patch cut): aligns the repository on tag `v0.4.2`; no functional changes since v0.4.0.
