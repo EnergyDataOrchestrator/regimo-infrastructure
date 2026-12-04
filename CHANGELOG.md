@@ -3,6 +3,10 @@
 All notable changes to the EDO infrastructure repository are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## [0.4.2] - 2026-12-04
+
+Content-neutral harmonisation release (REL-004 patch cut): aligns the repository on tag `v0.4.2`; no functional changes since v0.4.0.
+
 ## [0.4.0] - 2026-12-03
 
 R2 Admin & Export (REL-004): the edo-infra admin TUI becomes the operating surface.
