@@ -22,7 +22,7 @@ from edo_infra.admin_tui import (
 )
 from edo_infra.cli import cli
 
-from rdmo_questionary_tui.transform_registry import discover
+from rdmo_questionary.transform_registry import discover
 
 # tmp_roots / VALID_SPEC live in tests/conftest.py (shared with the
 # CF2-010-T02 questionary-view tests)
@@ -140,7 +140,7 @@ def test_cli_tui_loud_when_registry_package_missing(monkeypatch):
     def boom():
         # mirrors the real _lazy_registry behaviour (loud message + exit 2)
         click.echo(
-            "ERROR: the 'rdmo_questionary_tui' package is not importable in "
+            "ERROR: the 'rdmo_questionary' package is not importable in "
             "this environment. Run this command from the edo umbrella env.",
             err=True)
         raise SystemExit(2)
@@ -149,7 +149,7 @@ def test_cli_tui_loud_when_registry_package_missing(monkeypatch):
     runner = CliRunner()
     result = runner.invoke(cli, ["tui"], catch_exceptions=True)
     assert result.exit_code == 2
-    assert "rdmo_questionary_tui" in result.output
+    assert "rdmo_questionary" in result.output
 
 
 def test_cli_tui_loud_when_textual_missing(monkeypatch):

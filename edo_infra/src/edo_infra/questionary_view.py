@@ -1,10 +1,10 @@
 """Questionary management logic for the edo-infra admin TUI (CF2-010-T02).
 
-Reuses the FEAT-010 machinery from ``rdmo_questionary_tui`` — variants,
+Reuses the FEAT-010 machinery from ``rdmo_questionary`` — variants,
 ORM payload scripts, the two-env bridge and the XML preview — without
 duplicating any ORM payload.  Like the rest of ``edo-infra`` the imports
 are lazy with a loud, actionable error so the package stays installable
-standalone (click-only; the ``rdmo_questionary_tui`` package lives in the
+standalone (click-only; the ``rdmo_questionary`` package lives in the
 edo uv-workspace).
 """
 
@@ -23,10 +23,10 @@ _RESULT_MARKER = "RESULT "
 def _lazy():
     """Import the FEAT-010 package, or exit with a helpful message."""
     try:
-        from rdmo_questionary_tui import orm_ops, preview, rdmo_bridge, variants
+        from rdmo_questionary import orm_ops, preview, rdmo_bridge, variants
     except ImportError as exc:  # pragma: no cover - depends on outer env
         click.echo(
-            "ERROR: the 'rdmo_questionary_tui' package is not importable in "
+            "ERROR: the 'rdmo_questionary' package is not importable in "
             f"this environment ({exc}).\n"
             "       It is a uv-workspace member of the edo umbrella "
             "(components/socket-rdmo/rdmo-questionary-tui).\n"
