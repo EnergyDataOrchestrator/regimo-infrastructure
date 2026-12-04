@@ -14,7 +14,7 @@ Pipeline
 
 2) Step 02: map the semantic answers to a maDMP. The LinkML Map specification
    `02_P02_S02_madmp-mapping.transform.yaml` maps the `RdmoAnswers` object to
-   the target schema `madmp-lightmodel.yaml` via `linkml_map.session.Session`.
+   the target schema `madmp-edo.yaml` via `linkml_map.session.Session`.
 
 Both steps can run non-interactively (pure data transformation) or
 interactively with `--ui`, which lets the user confirm/override each extracted
@@ -45,7 +45,7 @@ BASE_DIR = Path(__file__).resolve().parent
 # LinkML files that carry the transformation intelligence.
 SOURCE_SCHEMA_PATH = BASE_DIR / "01_P01_S01_rdmo-answers-schema.yaml"
 TRANSFORM_SPEC_PATH = BASE_DIR / "02_P02_S02_madmp-mapping.transform.yaml"
-TARGET_SCHEMA_PATH = BASE_DIR / "madmp-lightmodel.yaml"
+TARGET_SCHEMA_PATH = BASE_DIR / "madmp-edo.yaml"
 
 #: Semantic class (in the source schema) whose slots drive step-01 extraction.
 MEASUREMENT_CLASS = "RdmoAnswers"

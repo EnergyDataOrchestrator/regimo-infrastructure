@@ -1,5 +1,5 @@
-id: https://w3id.org/edo/madmp-lightmodel
-name: madmp-lightmodel
+id: https://w3id.org/edo/madmp-edo
+name: madmp-edo
 description: >-
   Minimal, self-contained maDMP target schema used by the EDO feasibility study
   (step 02, DMP Erstellung). Intentionally smaller than the full RDA maDMP 1.2
