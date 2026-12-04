@@ -16,15 +16,17 @@ This directory documents and drives the realisation of cards **CF2-003**
   CF2-003): every transformation from the sources into the internal format,
   tagged with a pattern identifier (P1–P47 for DMP, S1–S16 for SMS, N1–N6 for
   the new R4 classes).
-* `dmp__to__internal/map.linkml-map.yaml`,
-  `sms__to__internal/map.linkml-map.yaml`,
-  `columns__to__internal/map.linkml-map.yaml` — the **LinkML Map files**
+* `dmp__to__regimo/map.linkml-map.yaml`,
+  `sms__to__regimo/map.linkml-map.yaml`,
+  `columns__to__regimo/map.linkml-map.yaml` — the **LinkML Map files**
   (CF2-004 / UPL-004 Stage 2 deliverables): the catalogue compiled into
   linkml-map TransformationSpecifications; the single container of the
   transformation logic in the second variant. This directory mirrors the
   canonical registry tree `schema/transformations/<source>__to__<target>/`
   (layout convention CF2-012-T01-S03) — **the tree is the single source of
   truth**; sync changes back with `cp` (as with any bundled copy).
+  (Renamed from `*__to__internal` 2026-12-04, DDD Phase 1 — `regimo` is the
+  named interlingua; the symlinks point at the canonical tree.)
 * `README.md` (this file) — the **realisation documentation**: how the three
   acceptance scenarios were executed end-to-end on a concrete instance (both
   variants), every concrete mapping decision, the verification results and the
@@ -230,8 +232,8 @@ Deliverables (all in place):
 
 | Deliverable | File |
 |---|---|
-| LinkML Map, DMP half (rules P1–P47) | `dmp__to__internal/map.linkml-map.yaml` (this directory) |
-| LinkML Map, SMS half (rules S1–S16) | `sms__to__internal/map.linkml-map.yaml` (this directory) |
+| LinkML Map, DMP half (rules P1–P47) | `dmp__to__regimo/map.linkml-map.yaml` (this directory) |
+| LinkML Map, SMS half (rules S1–S16) | `sms__to__regimo/map.linkml-map.yaml` (this directory) |
 | Executing tool | `../fuseki-proto/tool/src/fuseki_proto/agnostic_trip.py` (`fuseki-proto agnostic-trip …`) |
 | Test results + validation report | run `../fuseki-proto/data/agnostic-trip/20261119-182411/` (+ §12) |
 
@@ -410,7 +412,7 @@ not fail the run (same policy as CF2-003).
 ## 14. Related artefacts (CF2-004)
 
 * Card: `../../05_Cards/CF2-004.md` (activity log documents the runs)
-* LinkML Maps: `dmp__to__internal/map.linkml-map.yaml`, `sms__to__internal/map.linkml-map.yaml` (this directory; canonical home `schema/transformations/`)
+* LinkML Maps: `dmp__to__regimo/map.linkml-map.yaml`, `sms__to__regimo/map.linkml-map.yaml` (this directory; canonical home `schema/transformations/`)
 * Executing tool: `../fuseki-proto/tool/src/fuseki_proto/agnostic_trip.py` + `tool/README.md` (`agnostic-trip` command)
 * Internal-format schema: `../linkml/05_P05_S05_internal-format-schema.yaml` (reconciled, §9)
 * Run artifacts: `../fuseki-proto/data/agnostic-trip/<timestamp>/`

@@ -101,8 +101,8 @@ run). Full documentation: `../inputs/trafos/README.md`.
 `agnostic_trip.py` (module `fuseki_proto.agnostic_trip`) performs the **same
 round trip as `trip`**, but the transformation logic is **not** in the code: it
 lives in the two LinkML Map files
-`inputs/trafos/dmp__to__internal/map.linkml-map.yaml` (rules P1–P47) and
-`inputs/trafos/sms__to__internal/map.linkml-map.yaml` (rules S1–S16), which compile
+`inputs/trafos/dmp__to__regimo/map.linkml-map.yaml` (rules P1–P47) and
+`inputs/trafos/sms__to__regimo/map.linkml-map.yaml` (rules S1–S16), which compile
 the `trafos/patterns.md` catalogue. The tool only wires the linkml-map
 `ObjectTransformer` (`--dmp-map` / `--sms-map` override the map files) and
 serialises the transformed objects into Turtle, driven entirely by the

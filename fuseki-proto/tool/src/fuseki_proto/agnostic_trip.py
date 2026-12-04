@@ -4,12 +4,13 @@ This is the **second, agnostic way** of performing the CF2-003 transformation:
 instead of hand-coding every rule of `inputs/trafos/patterns.md` in Python
 (``trip.py``, card CF2-003), the transformation logic lives in two **LinkML
 Map** files (linkml-map TransformationSpecifications) that compile the
-research-input transformations into the internal format
-(`inputs/trafos/<source>__to__internal/map.linkml-map.yaml`, mirroring the
+research-input transformations into the regimo interlingua (formerly "internal
+format"; DDD Phase 1 rename 2026-12-04)
+(`inputs/trafos/<source>__to__regimo/map.linkml-map.yaml`, mirroring the
 canonical registry tree `schema/transformations/`):
 
-  * ``inputs/trafos/dmp__to__internal/map.linkml-map.yaml``  — rules P1–P47
-  * ``inputs/trafos/sms__to__internal/map.linkml-map.yaml``  — rules S1–S16
+  * ``inputs/trafos/dmp__to__regimo/map.linkml-map.yaml``  — rules P1–P47
+  * ``inputs/trafos/sms__to__regimo/map.linkml-map.yaml``  — rules S1–S16
 
 The executing tool (`fuseki-proto agnostic-trip`) is *agnostic* with respect
 to the rules: it only wires the engine and serialises the result.
@@ -111,9 +112,9 @@ PROTO_DIR = TOOL_DIR.parent                # .../fuseki-proto
 SCRIPTS_DIR = PROTO_DIR / "inputs"
 TRAFO_DIR = SCRIPTS_DIR / "trafos"
 LINKML_DIR = SCRIPTS_DIR / "linkml"
-DMP_MAP_DEFAULT = TRAFO_DIR / "dmp__to__internal" / "map.linkml-map.yaml"
-SMS_MAP_DEFAULT = TRAFO_DIR / "sms__to__internal" / "map.linkml-map.yaml"
-COLUMNS_MAP_DEFAULT = TRAFO_DIR / "columns__to__internal" / "map.linkml-map.yaml"
+DMP_MAP_DEFAULT = TRAFO_DIR / "dmp__to__regimo" / "map.linkml-map.yaml"
+SMS_MAP_DEFAULT = TRAFO_DIR / "sms__to__regimo" / "map.linkml-map.yaml"
+COLUMNS_MAP_DEFAULT = TRAFO_DIR / "columns__to__regimo" / "map.linkml-map.yaml"
 MADMP_SCHEMA = LINKML_DIR / "05_P05_S05_madmp-schema.yaml"
 SMS_SCHEMA = LINKML_DIR / "05_P05_S05_sms-schema.yaml"
 COLUMNS_SCHEMA = LINKML_DIR / "05_P05_S05_columns-schema.yaml"
@@ -488,8 +489,8 @@ def agnostic_trip(ctx, port, user, password, dataset):
     """CF2-004 round trip: map-driven transform -> store -> dump -> verify.
 
     Realises the CF2-003 scenarios with the transformation logic taken from
-    the LinkML Map files in inputs/trafos/<source>__to__internal/
-    (dmp-to-internal and sms-to-internal); see inputs/trafos/README.md for
+    the LinkML Map files in inputs/trafos/<source>__to__regimo/
+    (dmp-to-regimo and sms-to-regimo); see inputs/trafos/README.md for
     the full documentation.
     """
     ctx.obj = {
