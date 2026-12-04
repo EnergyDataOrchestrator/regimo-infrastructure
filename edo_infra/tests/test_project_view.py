@@ -22,7 +22,7 @@ from edo_infra.project_view import (
 )
 
 DATA = (Path(__file__).resolve().parents[2] / ".." / "components"
-        / "socket-rdmo" / "rdmo-questionary-tui" / "tests" / "fixtures"
+        / "socket-rdmo" / "rdmo-questionary" / "tests" / "fixtures"
         / "datacite-10.5445-ir-1000162908.json").resolve()
 
 CATALOG = "https://kit.edu/terms/questions/catalog/pigeon"

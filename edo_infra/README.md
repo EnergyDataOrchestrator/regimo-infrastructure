@@ -54,4 +54,4 @@ All commands default to `infrastructure/Servers/rdmo-app` (`--rdmo_app`) and
 It is the growing home for **local instance administration tooling** — beyond
 the click CLI it will get its own **Textual terminal UI** for interactive
 administration (questionaries, projects, plugins), mirroring the pattern of
-`components/socket-rdmo/rdmo-questionary-tui`.
+`components/socket-rdmo/rdmo-questionary`.

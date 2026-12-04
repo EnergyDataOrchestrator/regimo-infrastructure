@@ -24,11 +24,11 @@ def _lazy():
             "ERROR: the 'rdmo_questionary' package is not importable in "
             f"this environment ({exc}).\n"
             "       It is a uv-workspace member of the edo umbrella "
-            "(components/socket-rdmo/rdmo-questionary-tui).\n"
+            "(components/socket-rdmo/rdmo-questionary).\n"
             "       Run this command from the edo umbrella env, or install "
             "the package, e.g.:\n"
             "         uv pip install -e "
-            "components/socket-rdmo/rdmo-questionary-tui",
+            "components/socket-rdmo/rdmo-questionary",
             err=True,
         )
         raise SystemExit(2) from exc
