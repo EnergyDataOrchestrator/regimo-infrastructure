@@ -15,6 +15,7 @@ from textual.widgets import Checkbox, DataTable
 
 from edo_infra.admin_tui import (
     CANONICAL_ROOTS,
+    EDO_ROOT,
     detail_text,
     load_registry,
     registry_rows,
@@ -112,9 +113,9 @@ def test_resolve_roots_explicit_overrides(tmp_path):
 
 
 def test_canonical_roots_exist_in_checkout():
-    """The edo checkout ships both canonical roots — the TUI's default view."""
+    """The edo checkout ships the canonical root — the TUI's default view."""
+    assert CANONICAL_ROOTS == (EDO_ROOT / "schema" / "transformations",)
     assert CANONICAL_ROOTS[0].is_dir(), CANONICAL_ROOTS[0]
-    assert CANONICAL_ROOTS[1].is_dir(), CANONICAL_ROOTS[1]
 
 
 def test_load_registry_over_canonical_roots_finds_answers__to__madmp():
