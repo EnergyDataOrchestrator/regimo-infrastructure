@@ -3,6 +3,11 @@
 All notable changes to the EDO infrastructure repository are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## [Unreleased]
+
+### Fixed
+- Pyright diagnostics in `datapackage_project.py`: explicit `cast` for the `transaction.atomic()` context manager, `DEFAULT_COLUMNS_DIR` constant reused as the CLI default and child fallback, unused imports removed.
+
 ## [0.4.3] - 2026-12-04
 
 DDD refactoring merge (`refactor/ddd` → `main`, Phases 0–3).
