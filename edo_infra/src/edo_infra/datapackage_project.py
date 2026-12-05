@@ -40,10 +40,16 @@ import csv
 import json
 import sys
 from pathlib import Path
+from typing import cast
 from urllib.parse import urlparse
 
-from .paths import DEFAULT_RDMO_APP, DEFAULT_XML_DIR, EDO_ROOT
 from .instance import resolve_invocation_path
+from .paths import DEFAULT_RDMO_APP, DEFAULT_XML_DIR, EDO_ROOT
+
+#: Default directory for the regimo-core columns manifests
+#: (``<dir>/<project-id>/columns.json``) — shared by the CLI default and
+#: the child-phase fallback.
+DEFAULT_COLUMNS_DIR = EDO_ROOT / "data" / "regimo-core" / "columns"
 
 DEFAULT_DATAPACKAGE = (DEFAULT_XML_DIR
                        / "iai_active_power_pv_202302" / "datapackage.json")
@@ -71,8 +77,8 @@ def extract_metadata(dp: dict) -> dict:
         context = res.get("context") or {}
         temporal = res.get("temporal") or {}
         timeseries = (temporal.get("timeseries") or [{}])[0] if isinstance(temporal, dict) else {}
-        licenses = [l for l in res.get("licenses") or []
-                    if isinstance(l, dict) and (l.get("name") or "").strip()]
+        licenses = [lic for lic in res.get("licenses") or []
+                    if isinstance(lic, dict) and (lic.get("name") or "").strip()]
         resources.append({
             "name": res.get("name") or "",
             "title": res.get("title") or "",
@@ -267,7 +273,6 @@ def build_value_plan(meta: dict, dp_path: Path) -> list[dict]:
 
     # ---- one dataset set per resource ---------------------------------------
     for i, resource in enumerate(meta["resources"]):
-        name = resource["title"] or resource["name"]
         add(f"{DATASET_PREFIX}/description", ds, "text",
             [dataset_description(resource)], 0, i)
         add(f"{DATASET_PREFIX}/format", ds, "text",
@@ -321,7 +326,6 @@ def child_main(rdmo_app: Path, dp_path: Path, catalog_uri: str | None,
     from django.db import transaction
 
     from rdmo.domain.models import Attribute
-    from rdmo.options.models import Option
     from rdmo.projects.exports import RDMOXMLExport
     from rdmo.projects.models import Membership, Project, Value
     from rdmo.questions.models import Catalog, Question
@@ -410,7 +414,10 @@ def child_main(rdmo_app: Path, dp_path: Path, catalog_uri: str | None,
 
     resource_names = [r["title"] or r["name"] for r in meta["resources"]]
 
-    with transaction.atomic():
+    # django's atomic() doubles as a decorator, so pyright infers a
+    # Callable|Atomic union; at this call site it is the context manager.
+    atomic_ctx = cast("transaction.Atomic", transaction.atomic())
+    with atomic_ctx:
         project = Project.objects.create(
             title=meta["title"], description=meta["description"], catalog=catalog,
         )
@@ -458,8 +465,9 @@ def child_main(rdmo_app: Path, dp_path: Path, catalog_uri: str | None,
     # project so the next regimo-core sync attaches the columns to the graph.
     if not skip_manifest:
         manifest = build_columns_manifest(meta)
-        manifest_path = write_columns_manifest_file(columns_out, project.pk,
-                                                    manifest)
+        manifest_path = write_columns_manifest_file(
+            columns_out if columns_out is not None
+            else DEFAULT_COLUMNS_DIR, project.pk, manifest)
         print(f"OK: wrote {manifest_path} "
               f"({sum(len(d['columns']) for d in manifest['datasets'])} "
               f"columns for {len(manifest['datasets'])} dataset(s))")
@@ -498,7 +506,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--force", action="store_true",
                         help="Create the project even if one with the same title exists.")
     parser.add_argument("--columns-out", type=Path,
-                        default=EDO_ROOT / "data" / "regimo-core" / "columns",
+                        default=DEFAULT_COLUMNS_DIR,
                         help="Directory for the regimo-core columns manifest "
                              "written as <dir>/<project-id>/columns.json "
                              "(default: %(default)s)")
