@@ -31,7 +31,7 @@ def invocation_cwd() -> Path:
 
     The child re-exec runs with cwd = the RDMO instance dir, so relative
     path options must be resolved against the recorded invocation cwd —
-    without it, ``--datapackage fixtures/...`` breaks even though it exists
+    without it, ``--datapackage testing/rdmo/...`` breaks even though it exists
     relative to where the user typed the command.
     """
     recorded = os.environ.get(INVOCATION_CWD_VAR)

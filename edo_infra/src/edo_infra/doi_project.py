@@ -18,7 +18,8 @@ into ``infrastructure/Servers/rdmo-app``, and:
    value_type ``boolean``.
 2. **XML export** — renders the project through RDMO's own ``RDMOXMLExport``
    (the same serializer/renderer as the web UI export) and writes it to
-   ``infrastructure/fixtures/rdmo/``. The file can be re-imported into any
+   ``testing/rdmo/`` (the edo checkout's shared fixture root). The file
+   can be re-imported into any
    RDMO instance (project create -> "Import from file").
 
 The mapping only answers questions that actually exist in the questionary and
@@ -199,7 +200,7 @@ def main(argv: list[str]) -> int:
                         help="Username for the owner membership (default: %(default)s)")
     parser.add_argument("--xml-out", type=Path, default=None,
                         help="Where to write the RDMO XML export "
-                             "(default: infrastructure/fixtures/rdmo/<doi-slug>.project.xml)")
+                             "(default: testing/rdmo/<doi-slug>.project.xml)")
     parser.add_argument("--dry-run", action="store_true",
                         help="Fetch metadata and print the value plan; no DB writes, no XML.")
     parser.add_argument("--force", action="store_true",

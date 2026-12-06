@@ -15,8 +15,8 @@ EDO_ROOT = INFRA_DIR.parent
 
 #: default RDMO instance directory
 DEFAULT_RDMO_APP = INFRA_DIR / "Servers" / "rdmo-app"
-#: default directory for RDMO project XML fixtures
-DEFAULT_XML_DIR = INFRA_DIR / "fixtures" / "rdmo"
+#: shared fixture root at the edo checkout root (see testing/README.md)
+DEFAULT_XML_DIR = EDO_ROOT / "testing" / "rdmo"
 #: default maDMP exporter package directory
 DEFAULT_EXPORTER = EDO_ROOT / "components" / "socket-rdmo" / "madmp-exporter"
 #: default checkout destination for the rdmo-catalog (standard questionary)

@@ -5,7 +5,7 @@ as the child phase dispatched by :mod:`edo_infra.instance` and for its own
 option parsing (argparse). It mirrors :mod:`edo_infra.doi_project`
 (``create-project-from-doi``), but reads the metadata from a local
 **datapackage.json** (OEMetadata v2, e.g.
-``infrastructure/fixtures/rdmo/iai_active_power_pv_202302/datapackage.json``)
+``testing/rdmo/iai_active_power_pv_202302/datapackage.json``)
 instead of the DataCite API.
 
 What it does:
@@ -21,7 +21,7 @@ What it does:
    ``boolean``.
 2. **XML export** — renders the project through RDMO's own
    ``RDMOXMLExport`` and writes it to
-   ``infrastructure/fixtures/rdmo/datapackage-<name>.project.xml`` so it can
+   ``testing/rdmo/datapackage-<name>.project.xml`` so it can
    be re-imported into any RDMO instance.
 
 The mapping answers only questions that exist in the questionary and warns
@@ -499,8 +499,7 @@ def main(argv: list[str]) -> int:
                         help="Username for the owner membership (default: %(default)s)")
     parser.add_argument("--xml-out", type=Path, default=None,
                         help="Where to write the RDMO XML export "
-                             "(default: infrastructure/fixtures/rdmo/"
-                             "datapackage-<name>.project.xml)")
+                             "(default: testing/rdmo/datapackage-<name>.project.xml)")
     parser.add_argument("--dry-run", action="store_true",
                         help="Print the value plan; no DB writes, no XML.")
     parser.add_argument("--force", action="store_true",

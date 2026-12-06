@@ -21,8 +21,7 @@ from edo_infra.project_view import (
     run_feasibility,
 )
 
-DATA = (Path(__file__).resolve().parents[2] / ".." / "components"
-        / "socket-rdmo" / "rdmo-steward" / "tests" / "fixtures"
+DATA = (Path(__file__).resolve().parents[3] / "testing" / "doi"
         / "datacite-10.5445-ir-1000162908.json").resolve()
 
 CATALOG = "https://kit.edu/terms/questions/catalog/pigeon"
