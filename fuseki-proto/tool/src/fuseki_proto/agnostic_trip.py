@@ -9,7 +9,7 @@ format"; DDD Phase 1 rename 2026-12-04)
 (`schema/transformations/<source>__to__regimo/map.linkml-map.yaml`, mirroring the
 canonical registry tree `schema/transformations/`):
 
-  * ``schema/transformations/dmp__to__regimo/map.linkml-map.yaml``  — rules P1–P47
+  * ``schema/transformations/madmp__to__regimo/map.linkml-map.yaml``  — rules P1–P47
   * ``schema/transformations/sms__to__regimo/map.linkml-map.yaml``  — rules S1–S16
 
 The executing tool (`fuseki-proto agnostic-trip`) is *agnostic* with respect
@@ -105,22 +105,22 @@ TOOL_DIR = D.TOOL_DIR                      # .../fuseki-proto/tool
 PROTO_DIR = TOOL_DIR.parent                # .../fuseki-proto
 # The schema/map/fixture corpus lives in its bounded contexts since the
 # 2026-12-04 promotion (DDD refactoring): transformations in
-# schema/transformations/<source>__to__<target>/, the regimo interlingua and
-# its docs in schema/ontology/. The fuseki-proto corpus folder inputs/ was
-# dissolved; only the feasibility-study prototype scripts stay here
-# (prototype/).
+# schema/transformations/<source>__to__<target>/, target models under
+# schema/target_models/<target>/ (regimo interlingua, maDMP). The fuseki-proto
+# corpus folder inputs/ was dissolved; only the feasibility-study prototype
+# scripts stay here (prototype/).
 ROOT_DIR = PROTO_DIR.parent.parent         # repository root
 SCHEMA_TRAFO_DIR = ROOT_DIR / "schema" / "transformations"
-ONTOLOGY_DIR = ROOT_DIR / "schema" / "ontology"
-DMP_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "dmp__to__regimo" / "map.linkml-map.yaml"
+TARGET_MODELS_DIR = ROOT_DIR / "schema" / "target_models"
+DMP_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "madmp__to__regimo" / "map.linkml-map.yaml"
 SMS_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "sms__to__regimo" / "map.linkml-map.yaml"
 COLUMNS_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "columns__to__regimo" / "map.linkml-map.yaml"
-MADMP_SCHEMA = ONTOLOGY_DIR / "Models" / "madmp-edo.yaml"
+MADMP_SCHEMA = TARGET_MODELS_DIR / "madmp" / "madmp-edo.yaml"
 SMS_SCHEMA = SCHEMA_TRAFO_DIR / "sms__to__regimo" / "sms-source-schema.yaml"
 COLUMNS_SCHEMA = SCHEMA_TRAFO_DIR / "columns__to__regimo" / "columns-source-schema.yaml"
-INTERNAL_SCHEMA = ONTOLOGY_DIR / "Models" / "regimo-schema.yaml"
+INTERNAL_SCHEMA = TARGET_MODELS_DIR / "regimo" / "regimo-schema.yaml"
 SMS_DIR = SCHEMA_TRAFO_DIR / "sms__to__regimo" / "fixtures"
-DMP_FIXTURES_DIR = SCHEMA_TRAFO_DIR / "dmp__to__regimo" / "fixtures"
+DMP_FIXTURES_DIR = SCHEMA_TRAFO_DIR / "madmp__to__regimo" / "fixtures"
 AGNOSTIC_DIR = PROTO_DIR / "data" / "agnostic-trip"
 
 
@@ -405,11 +405,10 @@ def transform(dmp: dict, device: dict | None, properties: "list[dict]",
     meta = {
         "project_iri": project_iri,
         "sensor_iri": sensor_iri,
-        "map_files": {"dmp": str(dmp_map), "sms": str(sms_map),
+        "map_files": {"dmp": str(dmp_map),
                       "columns": str(columns_map)},
         "linkml_map_version": _package_version("linkml-map"),
-        "derivations": [_derivation_summary(dmp_map), _derivation_summary(sms_map),
-                        _derivation_summary(columns_map)],
+        "derivations": [_derivation_summary(dmp_map)],
         "transformed_project": project_obj,
         "transformed_sensor": sensor_obj,
         "columns_attached": column_summaries,
@@ -490,9 +489,8 @@ def agnostic_trip(ctx, port, user, password, dataset):
     """CF2-004 round trip: map-driven transform -> store -> dump -> verify.
 
     Realises the CF2-003 scenarios with the transformation logic taken from
-    the LinkML Map files in schema/transformations/<source>__to__regimo/
-    (dmp-to-regimo and sms-to-regimo); see schema/transformations/agnostic-trip.md for
-    the full documentation.
+    the LinkML Map files in schema/transformations/madmp__to__regimo/; see
+    schema/transformations/agnostic-trip.md for the full documentation.
     """
     ctx.obj = {
         "base_url": f"http://127.0.0.1:{port}",
