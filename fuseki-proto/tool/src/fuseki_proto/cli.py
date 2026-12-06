@@ -93,7 +93,7 @@ cli.add_command(trip_cmd)
 cli.add_command(agnostic_trip_cmd)
 
 # CF2-006 RO-Crate generation from the internal format (see ro_crate.py,
-# schema/ontology/Docs (internal-format) documentation).
+# projecting_spaces/EDO/Artefacts/07_Fragments (internal-format) documentation).
 cli.add_command(crate_cmd)
 
 

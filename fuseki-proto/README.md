@@ -13,7 +13,7 @@ Choice rationale — this is the "semantically pure" alternative from CF2-002's
 
 It complements `schema/transformations/patterns.md` (the SHACL *transformation* patterns)
 and the internal-format spec that is its source of truth:
-`schema/ontology/Docs/internal-format-spec.md` (§2 entities, §3.2
+`projecting_spaces/EDO/Artefacts/07_Fragments/internal-format-spec.md` (§2 entities, §3.2
 classes, §3.3 controlled vocabularies) and the LinkML schema from CF1-007
 (`schema/ontology/Models/regimo-schema.yaml`).
 

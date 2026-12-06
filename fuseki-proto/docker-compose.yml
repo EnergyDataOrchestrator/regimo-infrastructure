@@ -20,7 +20,7 @@
 #
 # Validate the graph against the claim shapes (host pyshacl):
 #   pyshacl -s shapes/project-claim-shapes.ttl \
-#           -d schema/ontology/Docs/linked-instance.example.json \
+#           -d projecting_spaces/EDO/Artefacts/04_Instantiations/linked-instance.example.json \
 #           -e shapes/project-claim-shapes.ttl
 #
 # ---------------------------------------------------------------------------
