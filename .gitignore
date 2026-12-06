@@ -2,4 +2,7 @@
 .venv/
 __pycache__/
 .cache/
-Servers/
+Servers/*
+!Servers/rdmo-app/
+Servers/rdmo-app/*
+!Servers/rdmo-app/README.md
