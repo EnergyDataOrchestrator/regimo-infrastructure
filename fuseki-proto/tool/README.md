@@ -106,7 +106,7 @@ lives in the two LinkML Map files
 the `trafos/patterns.md` catalogue. The tool only wires the linkml-map
 `ObjectTransformer` (`--dmp-map` / `--sms-map` override the map files) and
 serialises the transformed objects into Turtle, driven entirely by the
-internal-format schema (`schema/ontology/Models/regimo-schema.yaml`:
+internal-format schema (`schema/target_models/regimo/regimo-schema.yaml`:
 slot `mappings` → predicates, ranges → datatyping, `class_uri` → node types).
 
 Stage and CLI shape are identical to `trip` (`transform` / `store` / `verify` /

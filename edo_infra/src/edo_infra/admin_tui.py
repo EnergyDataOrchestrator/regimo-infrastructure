@@ -5,7 +5,7 @@ transformation specification the registry discovers (canonical
 ``map.linkml-map.yaml`` folders + legacy flat specs) and shows the details of
 the selected spec — no changes, a read-only surface for the data steward.
 
-The registry lives in ``rdmo_questionary.transform_registry`` (a
+The registry lives in ``rdmo_steward.transform_registry`` (a
 uv-workspace member of the edo umbrella).  Like the rest of ``edo-infra`` the
 import is lazy with a loud, actionable error so the package stays installable
 standalone (click-only).
@@ -35,17 +35,17 @@ COLUMNS = ("key", "transformation", "classes", "status")
 def _lazy_registry():
     """Import the registry, or exit with a helpful message."""
     try:
-        from rdmo_questionary.transform_registry import discover
+        from rdmo_steward.transform_registry import discover
     except ImportError as exc:  # pragma: no cover - depends on outer env
         click.echo(
-            "ERROR: the 'rdmo_questionary' package is not importable in "
+            "ERROR: the 'rdmo_steward' package is not importable in "
             f"this environment ({exc}).\n"
             "       It is a uv-workspace member of the edo umbrella "
-            "(components/socket-rdmo/rdmo-questionary).\n"
+            "(components/socket-rdmo/rdmo-steward).\n"
             "       Run this command from the edo umbrella env, or install "
             "the package, e.g.:\n"
             "         uv pip install -e "
-            "components/socket-rdmo/rdmo-questionary",
+            "components/socket-rdmo/rdmo-steward",
             err=True,
         )
         raise SystemExit(2) from exc

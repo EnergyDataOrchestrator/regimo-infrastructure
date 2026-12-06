@@ -23,7 +23,7 @@ from edo_infra.admin_tui import (
 )
 from edo_infra.cli import cli
 
-from rdmo_questionary.transform_registry import discover
+from rdmo_steward.transform_registry import discover
 
 # tmp_roots / VALID_SPEC live in tests/conftest.py (shared with the
 # CF2-010-T02 questionary-view tests)
@@ -118,10 +118,10 @@ def test_canonical_roots_exist_in_checkout():
     assert CANONICAL_ROOTS[0].is_dir(), CANONICAL_ROOTS[0]
 
 
-def test_load_registry_over_canonical_roots_finds_answers__to__madmp():
+def test_load_registry_over_canonical_roots_finds_madmp__to__regimo():
     result = load_registry(list(CANONICAL_ROOTS))
     keys = [spec.key for spec in result.specs]
-    assert "answers__to__madmp" in keys
+    assert "madmp__to__regimo" in keys
     assert not result.errors, result.errors
 
 
@@ -141,7 +141,7 @@ def test_cli_tui_loud_when_registry_package_missing(monkeypatch):
     def boom():
         # mirrors the real _lazy_registry behaviour (loud message + exit 2)
         click.echo(
-            "ERROR: the 'rdmo_questionary' package is not importable in "
+            "ERROR: the 'rdmo_steward' package is not importable in "
             "this environment. Run this command from the edo umbrella env.",
             err=True)
         raise SystemExit(2)
@@ -150,7 +150,7 @@ def test_cli_tui_loud_when_registry_package_missing(monkeypatch):
     runner = CliRunner()
     result = runner.invoke(cli, ["tui"], catch_exceptions=True)
     assert result.exit_code == 2
-    assert "rdmo_questionary" in result.output
+    assert "rdmo_steward" in result.output
 
 
 def test_cli_tui_loud_when_textual_missing(monkeypatch):
