@@ -31,6 +31,10 @@ uv run --project infrastructure/edo_infra edo-infra --help
 | `setup-instance` | Build/create the local RDMO dev instance from scratch: create `env` (uv, Python 3.12), install the latest PyPI `rdmo`, copy `config/settings/sample.local.py` to `config/settings/local.py` (only if `local.py` is missing — existing settings are never overwritten), run `manage.py migrate` and create superuser `admin`/`admin` (only if that username doesn't exist). Idempotent — safe to re-run. `--dry-run` previews the plan, `--python` picks the Python version. |
 | `add-dataset` | Add a `project/dataset` block (id/name/description/format/creation date) to a fixture project XML, optionally with paper rows from a CSV (`--papers`, columns Author, Publication Date, Title). Idempotent: aborts when a dataset with the same name already exists. |
 | `tui` | Open the edo-infra admin TUI — the transformation registry browser ([[FEAT-011]] seed): lists every linkml-map transformation spec the registry discovers over the canonical roots (`schema/transformations`) plus `--root` overrides, shows the selected spec's detail (source → target schema, class count, file), `r` re-scans, `q` quits. Broken spec files are listed as loud `error` rows, never hidden. Needs the `rdmo_steward` package (loud exit 2 when missing). |
+| `stack list` | Show every running piece of project software: the root compose stack (Kafka bus layer, schema-registry, socket-ux, NovaCrate, bus-view, regimo-core trigger/recorder, socket-instrument), the Fuseki graph database (`infrastructure/fuseki-proto`) and host processes (the local RDMO `runserver`, stray `uvicorn socket_ux` dev servers — flagged as `unmanaged`). Read-only. |
+| `stack stop NAME` | Stop one component through its own manager: `docker compose -f <owning file> stop <service>` for docker components, SIGTERM to the process for host components (`rdmo-app`). |
+| `stack start NAME` | Start one component: `docker compose up -d <service>` (warns that `regimo-core-trigger` needs `RDMO_API_TOKEN` in the environment), for `rdmo-app` a detached `nohup manage.py runserver` logging to `runserver.log`, host dev servers without a start story are refused with a pointer to the terminal that owns them. |
+| `stack restart NAME` | `restart` (docker) or stop-then-start (host) one component. |
 
 ## Examples
 
@@ -42,6 +46,8 @@ edo-infra create-project-from-doi --dry-run    # value plan only
 edo-infra reset-projects --list                # show projects
 edo-infra add-dataset --help                   # add a dataset to a fixture XML
 edo-infra tui                                  # browse the transformation registry
+edo-infra stack list                           # what is running right now?
+edo-infra stack restart fuseki                 # bounce the graph database
 ```
 
 All commands default to `infrastructure/Servers/rdmo-app` (`--rdmo_app`) and

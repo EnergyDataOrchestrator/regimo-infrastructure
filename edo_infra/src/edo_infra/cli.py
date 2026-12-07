@@ -16,6 +16,7 @@ from .install_pigeon_questionary import install_pigeon_questionary
 from .install_questionary import install_questionary
 from .reset_projects import reset_projects
 from .setup_instance import setup_instance
+from .stack import restart, start, stop
 from .write_columns_manifest import write_columns_manifest
 
 CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"]}
@@ -41,6 +42,53 @@ def tui(roots: tuple[Path, ...]):
     run_tui(resolve_roots(roots))
 
 
+@click.group("stack")
+def stack():
+    """List, stop, start and restart the running project components.
+
+    Covers the docker compose stack (bus, sockets, core, NovaCrate, bus-view),
+    the Fuseki graph database and the host-run RDMO dev instance.
+    """
+
+
+@stack.command("list")
+def stack_list():
+    """Every running component of the project (docker + host processes)."""
+    from .stack import discover
+
+    components = discover()
+    if not components:
+        click.echo("Nothing is running.")
+        return
+    width = max(len(c.name) for c in components)
+    for component in components:
+        flag = "" if component.managed else "  (unmanaged — owned by its terminal)"
+        click.echo(f"{component.name.ljust(width)}  {component.kind:6}  "
+                   f"{component.status}{flag}\n"
+                   f"{' ' * width}  {component.detail}")
+
+
+@stack.command("stop")
+@click.argument("component")
+def stack_stop(component: str):
+    """Stop COMPONENT (docker compose stop / SIGTERM for host processes)."""
+    click.echo(stop(component))
+
+
+@stack.command("start")
+@click.argument("component")
+def stack_start(component: str):
+    """Start COMPONENT (docker compose up -d / detached runserver for rdmo-app)."""
+    click.echo(start(component))
+
+
+@stack.command("restart")
+@click.argument("component")
+def stack_restart(component: str):
+    """Restart COMPONENT (docker compose restart / stop+start for host)."""
+    click.echo(restart(component))
+
+
 cli.add_command(install_exporter)
 cli.add_command(install_pigeon_questionary)
 cli.add_command(install_questionary)
@@ -51,3 +99,4 @@ cli.add_command(reset_projects)
 cli.add_command(write_columns_manifest)
 cli.add_command(setup_instance)
 cli.add_command(tui)
+cli.add_command(stack)
