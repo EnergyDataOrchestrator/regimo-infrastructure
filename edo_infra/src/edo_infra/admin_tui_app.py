@@ -33,6 +33,7 @@ class EdoAdminApp(App[None]):
         Binding("c", "commands", "Commands"),
         Binding("v", "questionaries", "Questionaries"),
         Binding("p", "projects", "Projects"),
+        Binding("s", "stack", "Stack"),
         Binding("q", "quit", "Quit"),
     ]
 
@@ -117,6 +118,9 @@ class EdoAdminApp(App[None]):
 
     def action_projects(self) -> None:
         self.push_screen(ProjectScreen())
+
+    def action_stack(self) -> None:
+        self.push_screen(StackScreen())
 
 
 class QuestionaryScreen(Screen[None]):
@@ -547,21 +551,25 @@ class OptionsScreen(Screen[None]):
                         exclusive=True, group="command-run")
 
     def _execute(self, argv: list[str]):
-        """Run the two-env command, streaming its output live (T04-S01).
+        stream_command(self.app, argv)
 
-        stderr is merged into stdout so both streams surface in order
-        without a second pipe; every line lands on the pane via
-        ``call_from_thread`` while the child runs.
-        """
-        proc = subprocess.Popen(argv, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, text=True)
-        screen = OutputScreen.streaming(argv)
-        self.app.call_from_thread(self.app.push_screen, screen)
-        self.app.call_from_thread(screen._attach_proc, proc)
-        assert proc.stdout is not None
-        for line in proc.stdout:
-            self.app.call_from_thread(screen.append_line, line)
-        self.app.call_from_thread(screen.finish, proc.wait())
+
+def stream_command(app: App[None], argv: list[str]) -> None:
+    """Run ``argv``, streaming its output live into an OutputScreen (T04-S01).
+
+    Must be called from a thread worker: stderr is merged into stdout so both
+    streams surface in order without a second pipe; every line lands on the
+    pane via ``call_from_thread`` while the child runs.
+    """
+    proc = subprocess.Popen(argv, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
+    screen = OutputScreen.streaming(argv)
+    app.call_from_thread(app.push_screen, screen)
+    app.call_from_thread(screen._attach_proc, proc)
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        app.call_from_thread(screen.append_line, line)
+    app.call_from_thread(screen.finish, proc.wait())
 
 
 class PreviewScreen(Screen[None]):
@@ -695,3 +703,164 @@ class OutputScreen(Screen[None]):
             self._cancelled = True
             self._update()
             self._proc.terminate()
+
+
+class StackConfirmScreen(ModalScreen[bool]):
+    """Confirm gate for stack actions that disturb a running component.
+
+    Dismisses with ``True`` (do it) / ``False`` (cancelled); the caller
+    receives the decision via the ``push_screen`` callback.
+    """
+
+    BINDINGS = [
+        Binding("y", "confirm", "Yes"),
+        Binding("n", "cancel", "No"),
+        Binding("escape", "cancel", "No"),
+    ]
+
+    def __init__(self, action: str, component: str) -> None:
+        super().__init__()
+        self._action = action
+        self._component = component
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Static(
+            f"[b red]{self._action} {self._component}?[/b red]\n\n"
+            "A running component will be stopped or restarted.\n\n"
+            "[b]y[/b] = do it   [b]n[/b] / esc = cancel",
+            id="confirm-text", markup=True)
+        yield Footer()
+
+    def action_confirm(self) -> None:
+        self.dismiss(True)
+
+    def action_cancel(self) -> None:
+        self.dismiss(False)
+
+
+class StackScreen(Screen[None]):
+    """Runtime stack browser — the TUI face of ``edo-infra stack``.
+
+    Lists every running project component (root compose stack, Fuseki graph
+    database, host processes) and drives ``edo-infra stack
+    stop/start/restart`` for the selected one, streaming the manager output
+    (``docker compose …`` / runserver start) into the shared OutputScreen.
+    """
+
+    BINDINGS = [
+        Binding("r", "refresh", "Refresh"),
+        Binding("s", "start_component", "Start"),
+        Binding("t", "stop_component", "Stop"),
+        Binding("x", "restart_component", "Restart"),
+        Binding("escape", "app.pop_screen", "Back"),
+    ]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._components: list[Any] = []
+        self._row_keys: list[str] = []
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield DataTable(id="stack")
+        yield Static("", id="stack-detail", markup=True)
+        yield Footer()
+
+    def on_mount(self) -> None:
+        table = self.query_one("#stack", DataTable)
+        table.cursor_type = "row"
+        table.add_column("component", key="component")
+        table.add_column("kind", key="kind")
+        table.add_column("status", key="status")
+        table.add_column("managed", key="managed")
+        self.action_refresh()
+
+    def action_refresh(self) -> None:
+        # discovery shells out to docker ps + ps — thread worker, never the UI
+        self.run_worker(self._discover, thread=True, exclusive=True,
+                        group="stack-discover")
+
+    def _discover(self) -> None:
+        from . import stack
+
+        components = stack.discover()
+        self.app.call_from_thread(self._fill_table, components)
+
+    def _fill_table(self, components: list[Any]) -> None:
+        table = self.query_one("#stack", DataTable)
+        table.clear()
+        self._components = components
+        self._row_keys = [c.name for c in components]
+        for component in components:
+            managed = "yes" if component.managed else "[b](unmanaged)[/b]"
+            table.add_row(component.name, component.kind, component.status,
+                          managed, key=component.name)
+
+    def _selected(self) -> Any | None:
+        row = self.query_one("#stack", DataTable).cursor_row
+        if not 0 <= row < len(self._row_keys):
+            return None
+        name = self._row_keys[row]
+        return next((c for c in self._components if c.name == name), None)
+
+    def on_data_table_row_highlighted(
+            self, event: DataTable.RowHighlighted) -> None:
+        component = self._selected()
+        detail = self.query_one("#stack-detail", Static)
+        if component is None:
+            detail.update("nothing running")
+            return
+        note = "" if component.managed else (
+            "\n[b](unmanaged — owned by its terminal; only stop is offered)[/b]")
+        detail.update(f"[b]{component.name}[/b] · {component.kind}\n"
+                      f"{component.detail}\n{component.status}{note}")
+
+    def action_start_component(self) -> None:
+        self._run_action("start")
+
+    def action_stop_component(self) -> None:
+        self._run_action("stop")
+
+    def action_restart_component(self) -> None:
+        self._run_action("restart")
+
+    def _run_action(self, action: str) -> None:
+        from . import stack
+
+        component = self._selected()
+        if component is None:
+            self.app.notify("no component selected", severity="warning")
+            return
+        if not component.managed and action in ("start", "restart"):
+            self.app.notify(
+                f"{component.name} is unmanaged — start it from the terminal "
+                "that owns it", severity="error")
+            return
+        if component.name == "regimo-core-trigger" and action == "start":
+            self.app.notify(
+                "regimo-core-trigger needs RDMO_API_TOKEN in the environment",
+                severity="warning")
+        if action == "stop" or (action == "restart" and component.kind == "host"):
+            self.app.push_screen(
+                StackConfirmScreen(action, component.name),
+                lambda confirmed: self._on_confirm(confirmed, action,
+                                                   component.name),
+                wait_for_dismiss=False)
+            return
+        self._execute_action(action, component.name)
+
+    def _on_confirm(self, confirmed: bool | None, action: str,
+                    name: str) -> None:
+        if confirmed:
+            self._execute_action(action, name)
+
+    def _execute_action(self, action: str, name: str) -> None:
+        argv = [sys.executable, "-m", "edo_infra", "stack", action, name]
+        self.run_worker(lambda: stream_command(self.app, argv), thread=True,
+                        exclusive=True, group="stack-run")
+
+    def on_screen_resume(self, event: Any) -> None:
+        """Re-discover when the screen regains focus (e.g. after a run)."""
+        if self._row_keys or self._components:
+            self.action_refresh()

@@ -390,3 +390,145 @@ def test_tui_pilot_destructive_gate_confirm_runs_dry_run(tmp_roots):
             assert "setup-instance" in text, text
 
     asyncio.run(scenario())
+
+
+# -- stack screen (edo-infra stack in the TUI) ------------------------------------
+
+STACK_DOCKER_PS = "\n".join([
+    '{"Names": "edo-fresh-kafka-1", "Image": "cp-kafka", "Status": "Up 13 days"}',
+    '{"Names": "edo-fuseki-proto", "Image": "fuseki", "Status": "Up 2 weeks (healthy)"}',
+])
+
+STACK_PS_AX = "\n".join([
+    "  89829 /Users/me/edo-fresh/infrastructure/Servers/rdmo-app/env/bin/python manage.py runserver",
+    "  98336 /Users/me/old-edo/components/socket-ux/.venv/bin/uvicorn socket_ux.api:app --port 8090",
+])
+
+
+def _fake_stack_run(monkeypatch):
+    import edo_infra.stack as stack_module
+
+    class FakeResult:
+        returncode = 0
+
+        def __init__(self, stdout: str = "") -> None:
+            self.stdout = stdout
+            self.stderr = ""
+
+    def fake_run(cmd):
+        if cmd[:3] == ["docker", "ps", "--format"]:
+            return FakeResult(STACK_DOCKER_PS)
+        if cmd[:2] == ["ps", "ax"]:
+            return FakeResult(STACK_PS_AX)
+        return FakeResult()
+
+    monkeypatch.setattr(stack_module, "_run", fake_run)
+
+
+def test_tui_pilot_stack_screen_lists_running_components(monkeypatch, tmp_roots):
+    """s opens the stack screen; discovery fills it from docker ps + ps."""
+    import asyncio
+
+    from edo_infra.admin_tui_app import EdoAdminApp, StackScreen
+
+    _fake_stack_run(monkeypatch)
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover(tmp_roots), tmp_roots)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("s")
+            await pilot.pause()
+            assert isinstance(app.screen, StackScreen)
+            table = app.screen.query_one("#stack", DataTable)
+            for _ in range(100):
+                await pilot.pause(0.05)
+                if table.row_count == 4:
+                    break
+            assert table.row_count == 4  # kafka, fuseki, rdmo-app, socket-ux-host
+            names = set(app.screen._row_keys)
+            assert names == {"kafka", "fuseki", "rdmo-app", "socket-ux-host"}
+
+            # highlighting a row surfaces the detail pane (managed vs not)
+            table.move_cursor(row=app.screen._row_keys.index("socket-ux-host"))
+            await pilot.pause()
+            detail = str(app.screen.query_one("#stack-detail").render())
+            assert "unmanaged" in detail
+            table.move_cursor(row=app.screen._row_keys.index("fuseki"))
+            await pilot.pause()
+            detail = str(app.screen.query_one("#stack-detail").render())
+            assert "edo-fuseki-proto" in detail
+
+    asyncio.run(scenario())
+
+
+def test_tui_pilot_stack_stop_gates_then_cancels(monkeypatch, tmp_roots):
+    """stop asks for confirmation; cancelling never starts the run worker."""
+    import asyncio
+
+    from edo_infra.admin_tui_app import (
+        EdoAdminApp, StackConfirmScreen, StackScreen)
+
+    _fake_stack_run(monkeypatch)
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover(tmp_roots), tmp_roots)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("s")
+            await pilot.pause()
+            stack_screen = app.screen
+            assert isinstance(stack_screen, StackScreen)
+            table = stack_screen.query_one("#stack", DataTable)
+            for _ in range(100):
+                await pilot.pause(0.05)
+                if table.row_count == 4:
+                    break
+
+            table.move_cursor(row=stack_screen._row_keys.index("kafka"))
+            await pilot.pause()
+            await pilot.press("t")  # stop -> confirm gate
+            await pilot.pause()
+            assert isinstance(app.screen, StackConfirmScreen)
+
+            await pilot.press("n")  # cancel
+            await pilot.pause()
+            assert isinstance(app.screen, StackScreen)
+            # nothing ran: no stack-run worker was ever started
+            assert not [w for w in app.workers if w.group == "stack-run"]
+
+    asyncio.run(scenario())
+
+
+def test_tui_pilot_stack_refuses_unmanaged_start(monkeypatch, tmp_roots):
+    """start/restart on an unmanaged host component is refused in the UI."""
+    import asyncio
+
+    from edo_infra.admin_tui_app import EdoAdminApp, StackScreen
+
+    _fake_stack_run(monkeypatch)
+
+    async def scenario() -> None:
+        app = EdoAdminApp(discover(tmp_roots), tmp_roots)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("s")
+            await pilot.pause()
+            stack_screen = app.screen
+            assert isinstance(stack_screen, StackScreen)
+            table = stack_screen.query_one("#stack", DataTable)
+            for _ in range(100):
+                await pilot.pause(0.05)
+                if table.row_count == 4:
+                    break
+
+            table.move_cursor(row=stack_screen._row_keys.index("socket-ux-host"))
+            await pilot.pause()
+            await pilot.press("s")  # start on unmanaged -> refused, no gate
+            await pilot.pause()
+            assert isinstance(app.screen, StackScreen)
+            assert not [w for w in app.workers if w.group == "stack-run"]
+            detail = str(stack_screen.query_one("#stack-detail").render())
+            assert "unmanaged" in detail
+
+    asyncio.run(scenario())
