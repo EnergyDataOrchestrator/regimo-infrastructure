@@ -5,7 +5,8 @@ Feasibility study (EDO) - step 02 "DMP Erstellung".
 
 Pipeline
 --------
-1) Step 01: transform the raw RDMO export (`01_A01_answers_rdmo.json`, a list
+1) Step 01: transform the raw RDMO export
+   (`testing/rdmo/project-measurement-02/01_A01_answers_rdmo.json`, a list
    of question/answer entries) into the semantic answers object written to
    `Measurement_02.json` (``{"row": [{"key", "value"}, ...]}``). The mapping
    and extraction rules are NOT hard-coded here -- they live as annotations on
@@ -14,7 +15,8 @@ Pipeline
 
 2) Step 02: map the semantic answers to a maDMP. The LinkML Map specification
    `02_P02_S02_madmp-mapping.transform.yaml` maps the `RdmoAnswers` object to
-   the target schema `madmp-edo.yaml` via `linkml_map.session.Session`.
+   the target schema `schema/target_models/madmp/madmp-edo.yaml` via
+   `linkml_map.session.Session`.
 
 Both steps can run non-interactively (pure data transformation) or
 interactively with `--ui`, which lets the user confirm/override each extracted
@@ -42,10 +44,13 @@ from linkml_map.session import Session
 # Directory where this script and its sibling resources live.
 BASE_DIR = Path(__file__).resolve().parent
 
+# The maDMP target schema lives in the schema corpus at the repository root.
+ROOT_DIR = BASE_DIR.parents[3]
+
 # LinkML files that carry the transformation intelligence.
 SOURCE_SCHEMA_PATH = BASE_DIR / "01_P01_S01_rdmo-answers-schema.yaml"
 TRANSFORM_SPEC_PATH = BASE_DIR / "02_P02_S02_madmp-mapping.transform.yaml"
-TARGET_SCHEMA_PATH = BASE_DIR / "madmp-edo.yaml"
+TARGET_SCHEMA_PATH = ROOT_DIR / "schema" / "target_models" / "madmp" / "madmp-edo.yaml"
 
 #: Semantic class (in the source schema) whose slots drive step-01 extraction.
 MEASUREMENT_CLASS = "RdmoAnswers"
@@ -254,7 +259,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--input",
         type=Path,
-        default=BASE_DIR / "01_A01_answers_rdmo.json",
+        default=ROOT_DIR / "testing" / "rdmo" / "project-measurement-02" / "01_A01_answers_rdmo.json",
         help="Raw RDMO answers export (JSON) for step 01; or a Measurement JSON for --step 2.",
     )
     parser.add_argument(

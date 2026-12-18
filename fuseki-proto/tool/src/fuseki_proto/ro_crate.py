@@ -50,9 +50,9 @@ TOOL_DIR = D.TOOL_DIR                      # .../fuseki-proto/tool
 PROTO_DIR = TOOL_DIR.parent                # .../fuseki-proto
 ROOT_DIR = PROTO_DIR.parent.parent         # repository root
 # the linked DMP+SMS regimo instance (CF2-005) is the default input
-# the linked DMP+SMS regimo instance (CF2-005) is the default input
 LINKED_DEFAULT = (
-    ROOT_DIR / "schema" / "ontology" / "Docs" / "linked-instance.example.json"
+    ROOT_DIR / "projecting_spaces" / "EDO" / "Artefacts" / "04_Instantiations"
+    / "linked-instance.example.json"
 )
 
 # the internal-format schema the packaged graph conforms to (reference)
@@ -389,7 +389,8 @@ def _readme(name: str, ds_title: str) -> str:
         f"Run `fuseki-proto crate generate` (see "
         f"`../fuseki-proto/tool/src/fuseki_proto/ro_crate.py`), which uses the "
         f"`rocrate` (ro-crate-py) library on the linked internal-format instance "
-        f"`../internal-format/linked-instance.example.json`.\n"
+        f"`projecting_spaces/EDO/Artefacts/04_Instantiations/"
+        f"linked-instance.example.json`.\n"
         f"\n"
         f"## Validate\n\n"
         f"Validate the **whole directory** (not just the metadata file) with an "

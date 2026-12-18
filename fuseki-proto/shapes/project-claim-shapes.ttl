@@ -2,8 +2,8 @@
 # project-claim-shapes.ttl — SHACL node shapes for the EDO *Project claim*
 #
 # Source of truth for the target classes:
-#   scripts/internal-format/04_P04_S04_internal-format-spec.md  (§2, §3.2)
-#   scripts/linkml/05_P05_S05_internal-format-schema.yaml       (CF1-007)
+#   schema/target_models/regimo/internal-format-spec.md  (§2, §3.2)
+#   schema/target_models/regimo/regimo-schema.yaml       (CF1-007)
 #
 # A "claim" is the set of statements a Project (and its reachable nodes) must
 # conform to before it may be pushed toward RO-Crate / RDF-star / OEP. These

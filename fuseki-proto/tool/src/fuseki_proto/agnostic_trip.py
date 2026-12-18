@@ -21,7 +21,7 @@ Pipeline (the three CF2-003 scenarios, re-used as acceptance criteria):
      files to the maDMP export and the SMS device/property records; a
      schema-driven serialiser walks the transformed objects and emits the
      internal-format Turtle graph. Every predicate, datatyping and class IRI
-     is derived from `05_P05_S05_internal-format-schema.yaml` (slot
+     is derived from `schema/target_models/regimo/regimo-schema.yaml` (slot
      `mappings`, ranges, `class_uri`) — no rule is hard-coded here.
   2. **store** — the graph is loaded into the `/projects` TDB2 dataset,
      checked for retrievability via SPARQL and (when `pyshacl` is available)
@@ -111,16 +111,17 @@ PROTO_DIR = TOOL_DIR.parent                # .../fuseki-proto
 # scripts stay here (prototype/).
 ROOT_DIR = PROTO_DIR.parent.parent         # repository root
 SCHEMA_TRAFO_DIR = ROOT_DIR / "schema" / "transformations"
+SOURCE_MODELS_DIR = ROOT_DIR / "schema" / "source_models"
 TARGET_MODELS_DIR = ROOT_DIR / "schema" / "target_models"
 DMP_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "madmp__to__regimo" / "map.linkml-map.yaml"
 SMS_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "sms__to__regimo" / "map.linkml-map.yaml"
 COLUMNS_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "columns__to__regimo" / "map.linkml-map.yaml"
 MADMP_SCHEMA = TARGET_MODELS_DIR / "madmp" / "madmp-edo.yaml"
-SMS_SCHEMA = SCHEMA_TRAFO_DIR / "sms__to__regimo" / "sms-source-schema.yaml"
-COLUMNS_SCHEMA = SCHEMA_TRAFO_DIR / "columns__to__regimo" / "columns-source-schema.yaml"
+SMS_SCHEMA = SOURCE_MODELS_DIR / "sms" / "sms-source-schema.yaml"
+COLUMNS_SCHEMA = SOURCE_MODELS_DIR / "pigeon" / "variants" / "oep" / "schema" / "oep-columns-schema.yaml"
 INTERNAL_SCHEMA = TARGET_MODELS_DIR / "regimo" / "regimo-schema.yaml"
-SMS_DIR = SCHEMA_TRAFO_DIR / "sms__to__regimo" / "fixtures"
-DMP_FIXTURES_DIR = SCHEMA_TRAFO_DIR / "madmp__to__regimo" / "fixtures"
+SMS_DIR = ROOT_DIR / "testing" / "sms"
+DMP_FIXTURES_DIR = ROOT_DIR / "testing" / "madmp"
 AGNOSTIC_DIR = PROTO_DIR / "data" / "agnostic-trip"
 
 
@@ -205,7 +206,7 @@ def _lower_camel(name: str) -> str:
 class GraphSerializer:
     """Serialises transformed objects into Turtle, driven by the internal schema.
 
-    Everything is derived from `05_P05_S05_internal-format-schema.yaml`:
+    Everything is derived from `schema/target_models/regimo/regimo-schema.yaml`:
     predicate = first slot `mappings` entry (else `<default_prefix>:<lowerCamel>`),
     datatyping = slot range (date/decimal/boolean/uriorcurie), node types =
     class `class_uri`. Only the subject-IRI strategy is fixed in code
@@ -508,7 +509,7 @@ def agnostic_trip(ctx, port, user, password, dataset):
 @click.option("--sms-property", "property_paths", multiple=True,
               type=click.Path(exists=True, dir_okay=False),
               default=[str(p) for p in _default_property_files()],
-              show_default="(all device-*-property-*.json under schema/transformations/sms__to__regimo/fixtures/)",
+              show_default="(all device-*-property-*.json under testing/sms/)",
               help="SMS device-property JSON:API records (repeatable).")
 @click.option("--dmp-map", "dmp_map", type=click.Path(exists=True, dir_okay=False),
               default=str(DMP_MAP_DEFAULT), show_default=True,
@@ -748,7 +749,7 @@ def store_cmd(obj, graph_path, wipe, validate):
 @click.option("--sms-property", "property_paths", multiple=True,
               type=click.Path(exists=True, dir_okay=False),
               default=[str(p) for p in _default_property_files()],
-              show_default="(all device-*-property-*.json under schema/transformations/sms__to__regimo/fixtures/)")
+              show_default="(all device-*-property-*.json under testing/sms/)")
 @click.option("--columns", "columns_paths", multiple=True,
               type=click.Path(exists=True, dir_okay=False),
               help="Columns manifest (JSON, rules C1-C6) to attach; repeatable.")

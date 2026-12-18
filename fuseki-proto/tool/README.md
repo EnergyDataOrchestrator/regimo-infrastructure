@@ -85,7 +85,7 @@ defaults and can be overridden (e.g. `--port`, `--user`, `--password`,
 
 `trip.py` (module `fuseki_proto.trip`) realises the three acceptance scenarios
 of card CF2-003 end-to-end against the maDMP export
-`schema/transformations/dmp__to__regimo/fixtures/measurement_02/Measurement_02-13.json` and the SMS device 67
+`testing/madmp/measurement_02/Measurement_02-13.json` and the SMS device 67
 records: transform (applies the `trafos/patterns.md` catalogue), store (into
 `/projects`, with pyshacl validation when available — install it into the venv
 with `uv pip install pyshacl`, it is optional), verify (dump → replay graph →
@@ -144,3 +144,6 @@ The output directory contains `ro-crate-metadata.json`, the packaged graph as a
 then **zips the finished crate directory** into `<crate-dir>.zip`. Dependency:
 `rocrate>=0.16.0`. To fully validate a crate against the RO-Crate 1.1 spec, load
 the whole directory into an RO-Crate validator (e.g. the nova-crate editor).
+The committed example crate lives in
+`projecting_spaces/EDO/Artefacts/09_ROCrates/cf2-006-weatherstation.crate/`
+(see `projecting_spaces/EDO/Artefacts/09_ROCrates/README.md`).

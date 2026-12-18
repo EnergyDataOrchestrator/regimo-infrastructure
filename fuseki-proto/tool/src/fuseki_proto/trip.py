@@ -5,8 +5,8 @@ von DMP und SMS ins interne Format") against a concrete instance:
 
   1. **Transformation rules documented** — `transform` applies the catalogue in
      `schema/transformations/patterns.md` (rules P1–P47, S1–S16) to the maDMP export
-     `schema/transformations/madmp__to__regimo/fixtures/measurement_02/Measurement_02-13.json` and the SMS device
-     `schema/transformations/sms__to__regimo/fixtures/device-67.json` (+ device-property files) and records every
+     `testing/madmp/measurement_02/Measurement_02-13.json` and the SMS device
+     `testing/sms/device-67.json` (+ device-property files) and records every
      applied rule, translation decision and documented loss in the report.
   2. **The transformed project is stored** — `store` wipes and (re)loads the
      internal-format graph into the `/projects` TDB2 dataset, confirms
@@ -49,11 +49,10 @@ from . import docker as D
 # ---------------------------------------------------------------------------
 TOOL_DIR = D.TOOL_DIR                      # .../fuseki-proto/tool
 PROTO_DIR = TOOL_DIR.parent                # .../fuseki-proto
-# the research inputs (dmp/sms) were copied verbatim from the projecting_spaces
-# fixtures live in their bounded contexts (schema/transformations/*__to__regimo/fixtures)
+# canonical research fixtures (dmp/sms) live under testing/
 ROOT_DIR = PROTO_DIR.parent.parent         # repository root
-DMP_FIXTURES_DIR = ROOT_DIR / "schema" / "transformations" / "madmp__to__regimo" / "fixtures"
-SMS_DIR = ROOT_DIR / "schema" / "transformations" / "sms__to__regimo" / "fixtures"
+DMP_FIXTURES_DIR = ROOT_DIR / "testing" / "madmp"
+SMS_DIR = ROOT_DIR / "testing" / "sms"
 PATTERNS_DEFAULT = ROOT_DIR / "schema" / "transformations" / "patterns.md"
 DMP_DEFAULT = DMP_FIXTURES_DIR / "measurement_02" / "Measurement_02-13.json"
 DEVICE_DEFAULT = SMS_DIR / "device-67.json"
@@ -922,7 +921,7 @@ def trip(ctx, port, user, password, dataset):
 @click.option("--sms-property", "property_paths", multiple=True,
               type=click.Path(exists=True, dir_okay=False),
               default=[str(p) for p in _default_property_files()],
-              show_default="(all device-*-property-*.json under schema/transformations/sms__to__regimo/fixtures/)",
+              show_default="(all device-*-property-*.json under testing/sms/)",
               help="SMS device-property JSON records (repeatable).")
 @click.option("--out", "out_dir", type=click.Path(file_okay=False), default=None,
               help="Artifacts directory (default: data/trip/<timestamp>).")
@@ -1028,7 +1027,7 @@ def store_cmd(obj, graph_path, wipe, validate):
 @click.option("--sms-property", "property_paths", multiple=True,
               type=click.Path(exists=True, dir_okay=False),
               default=[str(p) for p in _default_property_files()],
-              show_default="(all device-*-property-*.json under schema/transformations/sms__to__regimo/fixtures/)")
+              show_default="(all device-*-property-*.json under testing/sms/)")
 @click.pass_obj
 def verify_cmd(obj, dmp_path, device_path, property_paths):
     """Scenario 3: dump /projects and verify field-level equality with the sources."""
