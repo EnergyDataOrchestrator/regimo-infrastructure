@@ -47,11 +47,15 @@ Differences to the CF2-003 `trip.py` output (documented, both faithful):
     content otherwise; the verification compares store vs. replay *within*
     this run, so the count check is unaffected.
 
-Engine-level adaptations (JSON:API envelope, not expressible in a map):
+Engine-level adaptations (still outside the map):
 
-  * SMS `data/attributes` are filtered to schema-known Device slots and the
-    `device_properties` list (the per-property JSON:API records) is assembled
-    under the `device_properties` key before `map_object` runs.
+  * The SMS JSON:API envelope is unwrapped by the map itself (card REF-008):
+    the envelope classes in `sms-source-schema.yaml` (`SmsBundle` ->
+    `DeviceDocument` -> `DeviceResource` -> `Device`, and each property
+    document `DevicePropertyDocument` -> `DevicePropertyResource` ->
+    `DeviceProperty`) let the map address `device.data.attributes.*` and
+    `data.attributes.*` directly; the tool only wraps the fixture documents
+    into one `SmsBundle` input.
   * The device IRI is minted from the JSON:API `data/id` (S6) and handed to
     the serialiser as context; the Project IRI comes from the transformed
     `dmp_id.identifier_value` (P5).
@@ -114,8 +118,11 @@ SCHEMA_TRAFO_DIR = ROOT_DIR / "schema" / "transformations"
 SOURCE_MODELS_DIR = ROOT_DIR / "schema" / "source_models"
 TARGET_MODELS_DIR = ROOT_DIR / "schema" / "target_models"
 DMP_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "madmp__to__regimo" / "map.linkml-map.yaml"
+# Restored 2026-12-19 by card REF-008 (the map was removed 2026-12-06).
 SMS_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "sms__to__regimo" / "map.linkml-map.yaml"
-COLUMNS_MAP_DEFAULT = SCHEMA_TRAFO_DIR / "columns__to__regimo" / "map.linkml-map.yaml"
+# The sibling columns__to__regimo map was removed 2026-12-06 and is not
+# re-authored yet, so there is no pinned default — pass --columns-map (or
+# columns_map to transform()) explicitly when attaching columns.
 MADMP_SCHEMA = TARGET_MODELS_DIR / "madmp" / "madmp-edo.yaml"
 SMS_SCHEMA = SOURCE_MODELS_DIR / "sms" / "sms-source-schema.yaml"
 COLUMNS_SCHEMA = SOURCE_MODELS_DIR / "pigeon" / "variants" / "oep" / "schema" / "oep-columns-schema.yaml"
@@ -173,26 +180,6 @@ def run_map(map_file: Path, source_schema: Path, source_obj: dict,
     tr.target_schemaview = SchemaView(str(INTERNAL_SCHEMA))
     return tr.map_object(source_obj, source_type=source_type)
 
-
-def _prepare_sms_attributes(device: dict, properties: list[dict],
-                            sv: SchemaView) -> dict:
-    """Unwrap the JSON:API envelope into a Device-shaped dict for the map.
-
-    Filters both the device attributes and each device-property record to the
-    slots the SMS schema knows (the export carries extra JSON:API fields the
-    schema deliberately ignores) and assembles `device_properties` from the
-    separately fetched property records — the map then addresses everything
-    through normal slot derivations.
-    """
-    device_slots = {s.name for s in sv.class_induced_slots("Device")}
-    prop_slots = {s.name for s in sv.class_induced_slots("DeviceProperty")}
-    attrs = {k: v for k, v in device["data"]["attributes"].items()
-             if k in device_slots}
-    attrs["device_properties"] = [
-        {k: v for k, v in p["data"]["attributes"].items() if k in prop_slots}
-        for p in properties
-    ]
-    return attrs
 
 
 # ---------------------------------------------------------------------------
@@ -330,13 +317,18 @@ def _match_dataset(datasets: "list[dict]", entry: dict,
 
 
 def _attach_columns(project_obj: dict, columns: "list[dict] | None",
-                    columns_map: Path) -> "list[dict]":
+                    columns_map: "Path | None") -> "list[dict]":
     """Map the columns manifest (rule C1-C5) and attach the resulting
     Column nodes to the matching Datasets (rule C6). Returns the attached
     per-entry summaries for the meta report; entries without a match are
     skipped with a warning — no column is fabricated (CF1-013)."""
     if not columns:
         return []
+    if columns_map is None:
+        raise ValueError(
+            "a columns manifest was given but no columns map — the "
+            "columns__to__regimo map was removed 2026-12-06 and is not "
+            "re-authored yet; pass columns_map / --columns-map explicitly")
     datasets = _as_list(project_obj.get("has_dataset"))
     if datasets:
         project_obj["has_dataset"] = datasets
@@ -365,7 +357,7 @@ def transform(dmp: dict, device: dict | None, properties: "list[dict]",
               dmp_map: Path = DMP_MAP_DEFAULT,
               sms_map: Path = SMS_MAP_DEFAULT,
               columns: "list[dict] | None" = None,
-              columns_map: Path = COLUMNS_MAP_DEFAULT):
+              columns_map: "Path | None" = None):
     """Run both maps and serialize the transformed objects into one graph.
 
     Returns ``(turtle, checks, meta)`` where ``checks`` are the CF2-003
@@ -381,10 +373,9 @@ def transform(dmp: dict, device: dict | None, properties: "list[dict]",
     sensor_obj = None
     device_id = None
     if device:
-        sms_sv = SchemaView(str(SMS_SCHEMA))
-        attrs = _prepare_sms_attributes(device, properties, sms_sv)
         device_id = device["data"]["id"]
-        sensor_obj = run_map(sms_map, SMS_SCHEMA, attrs, "Device")
+        bundle = {"device": device, "device_properties": list(properties)}
+        sensor_obj = run_map(sms_map, SMS_SCHEMA, bundle, "SmsBundle")
 
     # --- serialise both halves into one graph --------------------------------
     ser = GraphSerializer(SchemaView(str(INTERNAL_SCHEMA)))
@@ -407,7 +398,8 @@ def transform(dmp: dict, device: dict | None, properties: "list[dict]",
         "project_iri": project_iri,
         "sensor_iri": sensor_iri,
         "map_files": {"dmp": str(dmp_map),
-                      "columns": str(columns_map)},
+                      "sms": str(sms_map),
+                      "columns": str(columns_map) if columns_map else None},
         "linkml_map_version": _package_version("linkml-map"),
         "derivations": [_derivation_summary(dmp_map)],
         "transformed_project": project_obj,
@@ -490,8 +482,8 @@ def agnostic_trip(ctx, port, user, password, dataset):
     """CF2-004 round trip: map-driven transform -> store -> dump -> verify.
 
     Realises the CF2-003 scenarios with the transformation logic taken from
-    the LinkML Map files in schema/transformations/madmp__to__regimo/; see
-    schema/transformations/agnostic-trip.md for the full documentation.
+    the LinkML Map files in schema/transformations/{madmp,sms}__to__regimo/;
+    see schema/transformations/agnostic-trip.md for the full documentation.
     """
     ctx.obj = {
         "base_url": f"http://127.0.0.1:{port}",
@@ -516,13 +508,15 @@ def agnostic_trip(ctx, port, user, password, dataset):
               help="LinkML Map for the DMP half (rules P1–P47).")
 @click.option("--sms-map", "sms_map", type=click.Path(exists=True, dir_okay=False),
               default=str(SMS_MAP_DEFAULT), show_default=True,
-              help="LinkML Map for the SMS half (rules S1–S16).")
+              help="LinkML Map for the SMS half (rules S1–S16; REF-008).")
 @click.option("--columns", "columns_paths", multiple=True,
               type=click.Path(exists=True, dir_okay=False),
               help="Columns manifest (JSON, rules C1-C6) to attach; repeatable.")
 @click.option("--columns-map", "columns_map", type=click.Path(exists=True, dir_okay=False),
-              default=str(COLUMNS_MAP_DEFAULT), show_default=True,
-              help="LinkML Map for the columns half (rules C1-C5).")
+              default=None,
+              help="LinkML Map for the columns half (rules C1-C5). No pinned map "
+                   "exists since columns__to__regimo was removed 2026-12-06; "
+                   "required when --columns is given.")
 @click.option("--out", "out_dir", type=click.Path(file_okay=False), default=None,
               help="Artifacts directory (default: data/agnostic-trip/<timestamp>).")
 @click.pass_obj
@@ -537,7 +531,8 @@ def transform_cmd(obj, dmp_path, device_path, property_paths, dmp_map, sms_map,
     columns = _load_columns_manifests(columns_paths)
     turtle, checks, meta = transform(dmp, device, properties,
                                      dmp_map=Path(dmp_map), sms_map=Path(sms_map),
-                                     columns=columns, columns_map=Path(columns_map))
+                                     columns=columns,
+                                     columns_map=Path(columns_map) if columns_map else None)
     (out / "project-graph.ttl").write_text(turtle, encoding="utf-8")
     report = {
         "timestamp": _dt.datetime.now().isoformat(timespec="seconds"),
