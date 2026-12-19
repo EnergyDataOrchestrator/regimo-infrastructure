@@ -131,6 +131,28 @@ def test_start_docker_component_uses_compose_up(fake_processes):
     assert "started kafka" in message
 
 
+def test_compose_services_reads_root_services():
+    services = stack.compose_services(stack.ROOT_COMPOSE_FILE)
+    assert "novacrate-pigeon" in services
+    assert "kafka" in services
+    assert "default" not in services  # network block, not a service
+
+
+def test_start_stopped_docker_component_uses_compose_up(fake_processes):
+    # novacrate-pigeon is a compose service but is not in the canned docker ps
+    message = stack.start("novacrate-pigeon")
+    compose_cmd = [c for c in fake_processes if c[:2] == ["docker", "compose"]][-1]
+    assert compose_cmd[-3:] == ["up", "-d", "novacrate-pigeon"]
+    assert compose_cmd[3] == str(stack.ROOT_COMPOSE_FILE)
+    assert "started novacrate-pigeon" in message
+
+
+def test_start_unknown_docker_component_is_rejected_before_compose(fake_processes):
+    with pytest.raises(click.ClickException, match="not a docker compose service"):
+        stack.start("does-not-exist")
+    assert not [c for c in fake_processes if c[:2] == ["docker", "compose"]]
+
+
 def test_restart_host_component_is_stop_then_start(fake_processes, monkeypatch):
     sequence: list[str] = []
     monkeypatch.setattr(stack, "stop", lambda name: sequence.append(f"stop:{name}") or "stopped")

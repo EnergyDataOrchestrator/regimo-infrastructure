@@ -114,6 +114,46 @@ def compose_target(component: str) -> tuple[Path, str] | None:
     return ROOT_COMPOSE_FILE, component
 
 
+def compose_services(compose_file: Path = ROOT_COMPOSE_FILE) -> list[str]:
+    """Service names declared under ``services:`` in a compose file.
+
+    Read with a deliberately small line parser (no PyYAML dependency):
+    service keys are the two-space indented ``name:`` entries of the
+    top-level ``services:`` block.
+    """
+    try:
+        lines = compose_file.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    services: list[str] = []
+    in_services = False
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if not line[0].isspace():
+            in_services = stripped == "services:"
+            continue
+        if not in_services:
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent != 2 or ":" not in stripped:
+            continue
+        key = stripped.split(":", 1)[0].strip()
+        if key:
+            services.append(key)
+    return services
+
+
+def is_compose_service(component: str) -> bool:
+    """Whether a component name is a service of its owning compose file."""
+    target = compose_target(component)
+    if target is None:
+        return False
+    compose_file, service = target
+    return service in compose_services(compose_file)
+
+
 def _host_matches(command: str) -> tuple[str, str] | None:
     """Component name + detail for a host process command line (or None)."""
     if "manage.py runserver" in command and "rdmo-app" in command:
@@ -220,18 +260,25 @@ def start(name: str) -> str:
             raise click.ClickException(result.stderr.strip() or "start failed")
         return (f"started rdmo-app (pid {result.stdout.strip()}, detached; "
                 f"log: {log_file})")
-    component = find(name)
-    if component.kind != "docker":
+    running = next((c for c in discover() if c.name == name), None)
+    if running is not None and running.kind != "docker":
         raise click.ClickException(
-            f"{component.name!r} is a host process without a start story — "
+            f"{running.name!r} is a host process without a start story — "
             "start it from the terminal that owns it")
-    target = compose_target(component.name)
+    target = compose_target(name)
     assert target is not None
-    if component.name == "regimo-core-trigger":
+    compose_file, service = target
+    known = compose_services(compose_file)
+    if service not in known:
+        listed = ", ".join(known) or "(none)"
+        raise click.ClickException(
+            f"{name!r} is not a docker compose service in {compose_file}. "
+            f"Known services: {listed}")
+    if name == "regimo-core-trigger":
         click.echo("NOTE: regimo-core-trigger needs RDMO_API_TOKEN in the "
                    "environment (pass it inline on docker compose up).", err=True)
-    _compose("up", "-d", target[1], compose_file=target[0])
-    return f"started {component.name} (docker compose up -d)"
+    _compose("up", "-d", service, compose_file=compose_file)
+    return f"started {name} (docker compose up -d)"
 
 
 def restart(name: str) -> str:
