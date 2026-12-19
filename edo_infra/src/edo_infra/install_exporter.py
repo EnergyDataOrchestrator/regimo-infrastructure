@@ -36,10 +36,25 @@ from .paths import DEFAULT_EXPORTER, DEFAULT_RDMO_APP
 MANAGED_MARKER_PREFIX = "# --- maDMP export plugin (managed by "
 MANAGED_MARKER = (MANAGED_MARKER_PREFIX
                   + "edo-infra install-exporter) ---")
+# Marker written by the generic exporter installer in rdmo-steward-tui.
+STEWARD_MARKER_PREFIX = ("# --- rdmo_madmp_exporter exporter "
+                         "(managed by rdmo-steward-tui) ---")
 PLUGIN_ENTRY = ("PROJECT_EXPORTS += [('madmp', 'maDMP Export Plugin', "
                 "'rdmo_madmp_exporter.rdmo.MaDMPExport')]")
 URL_LINE = "    path('api/v1/madmp/', include('rdmo_madmp_exporter.urls')),"
 URL_ANCHOR = "path('api/v1/', include('rdmo.core.urls.v1'))"
+
+
+def _already_registered(text: str) -> bool:
+    """True when the maDMP export plugin is already registered in local.py.
+
+    Checks our own marker, the legacy marker of the earlier standalone script
+    and the marker of the generic rdmo-steward-tui installer (and, as a
+    fallback, the registration line itself) so repeated runs stay idempotent.
+    """
+    return (MANAGED_MARKER_PREFIX in text
+            or STEWARD_MARKER_PREFIX in text
+            or PLUGIN_ENTRY in text)
 
 
 def _run(cmd: list, cwd: Path | None = None) -> subprocess.CompletedProcess:
@@ -107,7 +122,7 @@ def install_exporter(rdmo_app: Path, exporter: Path, uv_exe: str,
 
     # -- 2. register the export plugin in config/settings/local.py -----------
     text = local_py.read_text(encoding="utf-8")
-    if MANAGED_MARKER_PREFIX in text:
+    if _already_registered(text):
         click.echo(f"OK: plugin already registered in {local_py}")
     else:
         note = ""
