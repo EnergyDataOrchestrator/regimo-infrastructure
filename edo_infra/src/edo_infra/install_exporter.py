@@ -1,25 +1,23 @@
-"""Install the maDMP export plugin into the local RDMO instance.
+"""Retired entry point: install a detected RDMO export plugin.
 
-Installs ``components/socket-rdmo/madmp-exporter`` (package
-``rdmo-madmp-exporter``) into the RDMO virtualenv of
-``infrastructure/Servers/rdmo-app`` and wires it up:
+Exporter install/remove authority is ``rdmo-steward exporters`` (user decision
+2026-12-19, [[Pigeon Context Map]] §9 decision 3).  This command is kept only as
+a thin, deprecated redirect so existing invocations
+(``edo-infra install-exporter``) still work: every action delegates to the
+``rdmo_steward.exporters`` library API — there is no second exporter installer
+implementation here.
 
-1. **Package install** — editable, via ``uv pip install -e …`` (the instance's
-   env is uv-managed and has no ``pip``; edits in the repo take effect after a
-   server reload).
-2. **Export-plugin registration** — appends a marked
-   ``PROJECT_EXPORTS += [('madmp', …)]`` block to ``config/settings/local.py``
-   (RDMO's base settings already define the four standard exports; local.py is
-   loaded last, so ``+=`` extends them). Idempotent via the marker comment.
-3. **API wiring** — inserts ``path('api/v1/madmp/', include(
-   'rdmo_madmp_exporter.urls'))`` into ``config/urls.py``, exposing
-   ``GET /api/v1/madmp/projects/{pk}/`` (DRF, Token/Basic/Session auth,
-   reusing RDMO's ``projects.export_project_object`` permission). Idempotent.
-4. **Verification** — configures Django from the instance, lists the
-   registered export plugins and reverse-maps the maDMP API route.
+Prefer one of:
 
-Optional machine-access token: ``--create-token <username>`` runs
-``manage.py drf_create_token <username>`` in the instance env.
+* ``rdmo-steward exporters list | install <key> | remove <key>`` — the single
+  authority for exporter install/remove (the TUI exposes the same actions).
+* The Pigeon Exporter & Questionary Admin panel / REST API
+  (``GET /api/v1/exporters``, ``POST /api/v1/exporters/{key}/install|remove``),
+  which delegates to the same authority.
+
+The ``rdmo_steward`` package is imported lazily: ``edo-infra`` stays installable
+standalone (click-only dependency); inside the edo uv-workspace umbrella env the
+package is always present.
 """
 
 from __future__ import annotations
@@ -31,35 +29,54 @@ import click
 
 from .paths import DEFAULT_EXPORTER, DEFAULT_RDMO_APP
 
-# Matches the marker written by the earlier standalone script, so a previously
-# patched instance is still recognised as already registered.
-MANAGED_MARKER_PREFIX = "# --- maDMP export plugin (managed by "
-MANAGED_MARKER = (MANAGED_MARKER_PREFIX
-                  + "edo-infra install-exporter) ---")
-# Marker written by the generic exporter installer in rdmo-steward-tui.
-STEWARD_MARKER_PREFIX = ("# --- rdmo_madmp_exporter exporter "
-                         "(managed by rdmo-steward-tui) ---")
-PLUGIN_ENTRY = ("PROJECT_EXPORTS += [('madmp', 'maDMP Export Plugin', "
-                "'rdmo_madmp_exporter.rdmo.MaDMPExport')]")
-URL_LINE = "    path('api/v1/madmp/', include('rdmo_madmp_exporter.urls')),"
-URL_ANCHOR = "path('api/v1/', include('rdmo.core.urls.v1'))"
+_REDIRECT_HINT = (
+    "       Exporter install/remove authority is 'rdmo-steward exporters'. "
+    "Prefer:\n"
+    "         rdmo-steward exporters list\n"
+    "         rdmo-steward exporters install <key>\n"
+    "         rdmo-steward exporters remove <key>\n"
+    "       or the Pigeon Exporter & Questionary Admin panel / REST API "
+    "(/api/v1/exporters)."
+)
 
 
-def _already_registered(text: str) -> bool:
-    """True when the maDMP export plugin is already registered in local.py.
+def _lazy_import():
+    """Import the authoritative implementer, or exit with a helpful message."""
+    try:
+        from rdmo_steward import exporters as exporter_ops
+        from rdmo_steward.rdmo_bridge import HostRdmoConnection
+    except ImportError as exc:  # pragma: no cover - depends on outer env
+        click.echo(
+            "ERROR: the 'rdmo_steward' package is not importable in "
+            f"this environment ({exc}).\n"
+            "       It is a uv-workspace member of the edo umbrella "
+            "(components/socket-rdmo/rdmo-steward).\n"
+            "       Run this command from the edo umbrella env, or install "
+            "the package, e.g.:\n"
+            "         uv pip install -e "
+            "components/socket-rdmo/rdmo-steward\n" + _REDIRECT_HINT,
+            err=True,
+        )
+        raise SystemExit(2) from exc
+    return exporter_ops, HostRdmoConnection
 
-    Checks our own marker, the legacy marker of the earlier standalone script
-    and the marker of the generic rdmo-steward-tui installer (and, as a
-    fallback, the registration line itself) so repeated runs stay idempotent.
-    """
-    return (MANAGED_MARKER_PREFIX in text
-            or STEWARD_MARKER_PREFIX in text
-            or PLUGIN_ENTRY in text)
 
-
-def _run(cmd: list, cwd: Path | None = None) -> subprocess.CompletedProcess:
-    click.echo(f"  $ {' '.join(str(c) for c in cmd)}")
-    return subprocess.run([str(c) for c in cmd], cwd=cwd)
+def _resolve_spec(exporter_ops, exporter: Path):
+    """Find the discovered ``ExporterSpec`` for an exporter directory."""
+    specs = exporter_ops.discover_exporters()
+    for spec in specs:
+        if spec.path.resolve() == exporter.resolve():
+            return spec
+    try:
+        return exporter_ops.get_exporter(exporter.name)
+    except KeyError:
+        detected = ", ".join(spec.key for spec in specs) or "(none)"
+        click.echo(
+            f"ERROR: no detected exporter matches {exporter}; "
+            f"detected keys: {detected}",
+            err=True,
+        )
+        raise SystemExit(2) from None
 
 
 @click.command("install-exporter")
@@ -70,7 +87,7 @@ def _run(cmd: list, cwd: Path | None = None) -> subprocess.CompletedProcess:
 @click.option("--exporter", type=click.Path(exists=True, file_okay=False,
                                             path_type=Path),
               default=DEFAULT_EXPORTER, show_default=True,
-              help="madmp-exporter package directory.")
+              help="Exporter package directory (default: maDMP exporter).")
 @click.option("--uv", "uv_exe", default="uv", show_default=True,
               help="uv executable used for the env install.")
 @click.option("--create-token", metavar="USER",
@@ -79,7 +96,12 @@ def _run(cmd: list, cwd: Path | None = None) -> subprocess.CompletedProcess:
               help="show what would be done without changing anything.")
 def install_exporter(rdmo_app: Path, exporter: Path, uv_exe: str,
                      create_token: str | None, dry_run: bool):
-    """Install the maDMP export plugin into the local RDMO instance."""
+    """Install a detected export plugin into the local RDMO instance.
+
+    Deprecated redirect: delegates to the single authority
+    ``rdmo-steward exporters`` (via the ``rdmo_steward.exporters`` library).
+    """
+    exporter_ops, HostRdmoConnection = _lazy_import()
     rdmo_app = rdmo_app.resolve()
     exporter = exporter.resolve()
     env_python = rdmo_app / "env" / "bin" / "python"
@@ -88,11 +110,18 @@ def install_exporter(rdmo_app: Path, exporter: Path, uv_exe: str,
 
     click.echo(f"RDMO instance : {rdmo_app}")
     click.echo(f"Exporter      : {exporter}")
+    click.echo("NOTE: 'edo-infra install-exporter' is deprecated; "
+               "delegating to 'rdmo-steward exporters'.")
+
+    spec = _resolve_spec(exporter_ops, exporter)
+    click.echo(f"Exporter key  : {spec.key} (package {spec.package})")
 
     # -- sanity checks -------------------------------------------------------
     for path, what in ((rdmo_app / "manage.py", "rdmo-app checkout"),
                        (env_python, "RDMO virtualenv (env/bin/python)"),
-                       (exporter / "pyproject.toml", "madmp-exporter package")):
+                       (exporter / "pyproject.toml", "exporter package"),
+                       (local_py, "config/settings/local.py"),
+                       (urls_py, "config/urls.py")):
         if not path.exists():
             click.echo(f"ERROR: missing {what}: {path}", err=True)
             if what.startswith("RDMO virtualenv"):
@@ -100,84 +129,46 @@ def install_exporter(rdmo_app: Path, exporter: Path, uv_exe: str,
                            err=True)
             raise SystemExit(2)
 
-    # -- 1. install the exporter package into the RDMO env -------------------
-    probe = _run([env_python, "-c",
-                  "import rdmo_madmp_exporter, yaml; "  # PyYAML's import name is 'yaml'
-                  "print(rdmo_madmp_exporter.__file__)"],
-                 cwd=rdmo_app)
-    if probe.returncode == 0:
-        click.echo(f"OK: rdmo-madmp-exporter already importable "
-                   f"({(probe.stdout or b'').decode().strip()})")
-    else:
-        cmd = [uv_exe, "pip", "install", "--python", env_python, "-e", exporter]
-        if dry_run:
-            click.echo(f"(dry-run) would run: {' '.join(str(c) for c in cmd)}")
-        elif _run(cmd, cwd=rdmo_app).returncode != 0:
-            click.echo("ERROR: uv pip install failed", err=True)
-            raise SystemExit(1)
-
     if dry_run:
-        click.echo("(dry-run) settings/urls patching and verification skipped")
+        click.echo(f"(dry-run) would install {spec.key} into {rdmo_app}")
+        click.echo(f"(dry-run) settings block: {spec.plugin_entry}")
+        click.echo(f"(dry-run) urls include  : {spec.url_line.strip()}")
+        click.echo("(dry-run) package install, settings/urls patching and "
+                   "verification skipped")
         return
 
-    # -- 2. register the export plugin in config/settings/local.py -----------
-    text = local_py.read_text(encoding="utf-8")
-    if _already_registered(text):
-        click.echo(f"OK: plugin already registered in {local_py}")
-    else:
-        note = ""
-        if "PROJECT_EXPORTS" in text:
-            note = " (NOTE: local.py already defines PROJECT_EXPORTS; "
-            "check the file afterwards.)"
-        local_py.write_text(
-            text.rstrip() + "\n\n\n" + MANAGED_MARKER + "\n" + PLUGIN_ENTRY + "\n",
-            encoding="utf-8")
-        click.echo(f"Wrote plugin registration -> {local_py}{note}")
+    try:
+        installed = exporter_ops.install_package(spec, rdmo_app,
+                                                 uv_exe=uv_exe)
+        added_settings, added_urls = exporter_ops.write_registration(
+            spec, rdmo_app)
+    except (RuntimeError, OSError, ValueError) as exc:
+        click.echo(f"ERROR: {exc}", err=True)
+        raise SystemExit(1) from exc
 
-    # -- 3. wire the API endpoint into config/urls.py ------------------------
-    text = urls_py.read_text(encoding="utf-8")
-    if "rdmo_madmp_exporter.urls" in text:
-        click.echo(f"OK: maDMP API already wired in {urls_py}")
-    else:
-        lines = text.splitlines(keepends=True)
-        anchor = next((i for i, line in enumerate(lines)
-                       if URL_ANCHOR in line), None)
-        if anchor is None:
-            click.echo(f"ERROR: could not find the api/v1 include in {urls_py}; "
-                       f"add this line manually:\n{URL_LINE}", err=True)
-            raise SystemExit(1)
-        lines.insert(anchor + 1, URL_LINE + "\n")
-        urls_py.write_text("".join(lines), encoding="utf-8")
-        click.echo(f"Wrote maDMP API route    -> {urls_py}")
+    click.echo(f"OK: {spec.key}: package "
+               + ("installed" if installed else "already importable"))
+    click.echo(f"OK: settings "
+               + ("registered" if added_settings else "already registered"))
+    click.echo(f"OK: urls " + ("wired" if added_urls else "already wired"))
 
-    # -- 4. verify: plugin registration + API route --------------------------
-    verify = (
-        "import django, os; "
-        "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings'); "
-        "django.setup(); "
-        "from rdmo.core.plugins import get_plugins; "
-        "plugins = get_plugins('PROJECT_EXPORTS'); "
-        "[print('  plugin:', k, '|', p.label, '|', p.class_name) "
-        "for k, p in plugins.items()]; "
-        "assert 'madmp' in plugins, 'madmp plugin not registered'; "
-        "from django.urls import reverse; "
-        "print('  api route:', "
-        "reverse('rdmo_madmp_exporter:project-madmp', args=[1]))"
-    )
-    if _run([env_python, "-c", verify], cwd=rdmo_app).returncode != 0:
-        click.echo("ERROR: verification failed", err=True)
-        raise SystemExit(1)
+    conn = HostRdmoConnection(rdmo_app=rdmo_app)
+    try:
+        click.echo(exporter_ops.verify(spec, conn))
+    except (RuntimeError, OSError, ValueError) as exc:
+        click.echo(f"ERROR: verification failed: {exc}", err=True)
+        raise SystemExit(1) from exc
 
-    # -- 5. optional machine-access token ------------------------------------
     if create_token:
-        if _run([env_python, "manage.py", "drf_create_token", create_token],
-                cwd=rdmo_app).returncode != 0:
+        result = subprocess.run(
+            [str(env_python), "manage.py", "drf_create_token", create_token],
+            cwd=str(rdmo_app))
+        if result.returncode != 0:
             click.echo(f"ERROR: could not create a token for {create_token}",
                        err=True)
             raise SystemExit(1)
 
     click.echo("\nDone. Restart/reload the RDMO server if it is running "
                "(the autoreloader picks up the settings/urls changes).")
-    click.echo("Web UI export : project page -> 'maDMP Export Plugin'")
-    click.echo("HTTP API      : GET /api/v1/madmp/projects/{pk}/  "
-               "(Token/Basic/Session auth)")
+    click.echo("Prefer 'rdmo-steward exporters' or the Pigeon Exporter & "
+               "Questionary Admin panel for future changes.")
